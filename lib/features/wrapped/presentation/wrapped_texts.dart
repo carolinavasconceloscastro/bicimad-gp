@@ -147,3 +147,37 @@ String wrappedKm(double meters) {
   final km = meters / 1000;
   return '${km.toStringAsFixed(km < 100 ? 1 : 0).replaceAll('.', ',')} km';
 }
+
+String wrappedTraitText(WrappedTrait trait) => switch (trait) {
+  WrappedTrait.tripCount => 'el número de viajes',
+  WrappedTrait.tripDistance => 'la distancia de cada viaje',
+  WrappedTrait.tripDuration => 'lo que dura cada viaje',
+  WrappedTrait.nightShare => 'cuánto pedaleáis de noche',
+  WrappedTrait.climbing => 'las cuestas que subís',
+  WrappedTrait.stationVariety => 'las ganas de probar estaciones',
+  WrappedTrait.tripsPerDay => 'los viajes que hacéis cada día',
+};
+
+String wrappedSoulmateBody(WrappedSoulmate soulmate) {
+  final traits = soulmate.sharedTraits.map(wrappedTraitText).toList();
+  final joined = traits.length < 2
+      ? traits.join()
+      : '${traits.first} y ${traits.last}';
+  return 'Es la persona de tu red que pedalea más como tú. '
+      'Os parecéis sobre todo en $joined.';
+}
+
+/// A relatable comparison for the time spent riding.
+String wrappedTimeComparison(int seconds) {
+  final hours = seconds / 3600;
+  if (hours >= 24) {
+    final days = (hours / 24).toStringAsFixed(1).replaceAll('.', ',');
+    return 'Eso son $days días enteros sin bajarte de la bici.';
+  }
+  // A feature film runs about two hours.
+  final films = (hours / 2).floor();
+  if (films >= 1) {
+    return 'Te daba para ver $films ${films == 1 ? 'película' : 'películas'}.';
+  }
+  return 'Cada minuto sobre la bici cuenta.';
+}

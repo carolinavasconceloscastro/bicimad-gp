@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -150,14 +151,31 @@ class _WrappedStoryState extends State<WrappedStory>
       _Slide(
         kicker: 'Distancia',
         bigChild: _CountUp(end: summary.totalDistanceMeters, format: wrappedKm),
-        title: '${wrappedHours(summary.totalDurationSeconds)} pedaleando',
+        title: 'recorridos',
         body: wrappedDistanceComparison(summary.totalDistanceMeters),
         footer: summary.climbedMeters > 0
             ? '${summary.climbedMeters.round()} m de desnivel subidos'
             : null,
       ),
+      _Slide(
+        kicker: 'Horas en bici',
+        bigChild: _CountUp(
+          end: summary.totalDurationSeconds.toDouble(),
+          format: (value) => wrappedHours(value.round()),
+        ),
+        title: 'sobre la bici',
+        body: wrappedTimeComparison(summary.totalDurationSeconds),
+        footer: [
+          if (summary.averageTripSeconds != null)
+            'Viaje medio: '
+                '${formatCompactReadableDurationSeconds(summary.averageTripSeconds!)}',
+          'El más largo: '
+              '${formatCompactReadableDurationSeconds(summary.longestTripSeconds)}',
+        ].join(' · '),
+      ),
       _WhenSlide(report: report),
       _PlacesSlide(report: report),
+      if (report.soulmate != null) _SoulmateSlide(soulmate: report.soulmate!),
       for (final award in report.awards) _AwardSlide(award: award),
       _SummarySlide(
         report: report,
@@ -205,10 +223,8 @@ class _WrappedStoryState extends State<WrappedStory>
     final slides = _slides();
     _slideCount = slides.length;
     final index = _index.clamp(0, slides.length - 1);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 600),
-      curve: Curves.easeInOut,
-      color: _slideColors[index % _slideColors.length],
+    return _Backdrop(
+      palette: _palettes[index % _palettes.length],
       child: Column(
         children: [
           Padding(
@@ -287,13 +303,14 @@ class _WrappedStoryState extends State<WrappedStory>
   }
 }
 
-/// One background per screen, all dark enough for white text (≥ 4.5:1).
-const _slideColors = [
-  bicimadSocialBlue,
-  Color(0xFF102033),
-  Color(0xFF4A2A8C),
-  Color(0xFF00695C),
-  Color(0xFF8E1F48),
+/// One background per screen: a base dark enough for white text (≥ 4.5:1)
+/// and two glow colours that drift over it.
+const _palettes = [
+  (bicimadSocialBlue, Color(0xFF3D2BB0), Color(0xFF00457F)),
+  (Color(0xFF102033), Color(0xFF0071CD), Color(0xFF8E1F48)),
+  (Color(0xFF4A2A8C), Color(0xFFB0206A), Color(0xFF0050A0)),
+  (Color(0xFF00695C), Color(0xFF0E7C3A), Color(0xFF102033)),
+  (Color(0xFF8E1F48), Color(0xFFC2381E), Color(0xFF4A2A8C)),
 ];
 
 const _onBlue = TextStyle(color: Colors.white);
@@ -739,4 +756,168 @@ class _Grow extends StatelessWidget {
           Container(height: value < 0 ? 0 : value, decoration: decoration),
     );
   }
+}
+
+class _SoulmateSlide extends StatelessWidget {
+  const _SoulmateSlide({required this.soulmate});
+
+  final WrappedSoulmate soulmate;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Slide(
+      kicker: 'Tu alma gemela ciclista',
+      bigChild: _Pop(
+        maxTurns: 0,
+        child: CircleAvatar(
+          radius: 44,
+          backgroundColor: Colors.white,
+          backgroundImage: AssetImage(
+            'assets/avatar/${soulmate.entry.avatarKey}',
+          ),
+        ),
+      ),
+      title: soulmate.entry.displayName,
+      body: wrappedSoulmateBody(soulmate),
+      footer: '${soulmate.affinityPercent} % de afinidad',
+    );
+  }
+}
+
+/// Spotify-style animated background: soft glows drifting over the base
+/// colour and slowly turning outlines. Colours cross-fade between screens.
+class _Backdrop extends StatefulWidget {
+  const _Backdrop({required this.palette, required this.child});
+
+  final (Color, Color, Color) palette;
+  final Widget child;
+
+  @override
+  State<_Backdrop> createState() => _BackdropState();
+}
+
+class _BackdropState extends State<_Backdrop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _motion = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 14),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_animationsOff(context)) {
+      _motion.stop();
+    } else if (!_motion.isAnimating) {
+      _motion.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (base, glowA, glowB) = widget.palette;
+    return TweenAnimationBuilder<_PaletteValue>(
+      tween: _PaletteTween(end: _PaletteValue(base, glowA, glowB)),
+      duration: const Duration(milliseconds: 700),
+      curve: Curves.easeInOut,
+      builder: (context, colors, child) =>
+          CustomPaint(painter: _BackdropPainter(_motion, colors), child: child),
+      child: widget.child,
+    );
+  }
+}
+
+class _PaletteValue {
+  const _PaletteValue(this.base, this.glowA, this.glowB);
+
+  final Color base;
+  final Color glowA;
+  final Color glowB;
+}
+
+class _PaletteTween extends Tween<_PaletteValue> {
+  _PaletteTween({required super.end});
+
+  @override
+  _PaletteValue lerp(double t) {
+    final from = begin ?? end!;
+    return _PaletteValue(
+      Color.lerp(from.base, end!.base, t)!,
+      Color.lerp(from.glowA, end!.glowA, t)!,
+      Color.lerp(from.glowB, end!.glowB, t)!,
+    );
+  }
+}
+
+class _BackdropPainter extends CustomPainter {
+  _BackdropPainter(this.motion, this.colors) : super(repaint: motion);
+
+  final Animation<double> motion;
+  final _PaletteValue colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const tau = 6.283185307179586;
+    final t = motion.value * tau;
+    canvas.drawRect(Offset.zero & size, Paint()..color = colors.base);
+
+    void glow(Color color, Offset center, double radius) {
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [color.withValues(alpha: 0.5), color.withValues(alpha: 0)],
+          ).createShader(Rect.fromCircle(center: center, radius: radius)),
+      );
+    }
+
+    final w = size.width;
+    final h = size.height;
+    glow(
+      colors.glowA,
+      Offset(w * (0.25 + 0.2 * math.sin(t)), h * (0.2 + 0.1 * math.cos(t))),
+      w * 0.9,
+    );
+    glow(
+      colors.glowB,
+      Offset(
+        w * (0.8 + 0.15 * math.cos(t * 2)),
+        h * (0.75 + 0.1 * math.sin(t)),
+      ),
+      w * 0.8,
+    );
+
+    // Big turning outlines, the "shapes" of a Wrapped story.
+    final outline = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 18
+      ..color = Colors.white.withValues(alpha: 0.07);
+    canvas.save();
+    canvas.translate(w * 0.85, h * 0.18);
+    canvas.rotate(t);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset.zero, width: w * 0.7, height: w * 0.7),
+        Radius.circular(w * 0.18),
+      ),
+      outline,
+    );
+    canvas.restore();
+    canvas.drawCircle(
+      Offset(w * 0.1, h * (0.9 + 0.03 * math.sin(t * 2))),
+      w * (0.35 + 0.04 * math.sin(t * 3)),
+      outline,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BackdropPainter oldDelegate) =>
+      oldDelegate.colors != colors || oldDelegate.motion != motion;
 }

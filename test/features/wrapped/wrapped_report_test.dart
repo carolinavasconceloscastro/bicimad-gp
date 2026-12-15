@@ -243,6 +243,42 @@ void main() {
       expect(report.awards.first.id, WrappedAwardId.nightOwl);
     });
 
+    test('alma gemela: el perfil más parecido de la red', () {
+      final report = WrappedReport.build(
+        summary: _summaryWith(trips: 30),
+        network: WrappedNetwork(
+          entries: [
+            _entry('me', trips: 30, isCurrentUser: true),
+            _entry('twin', trips: 32, stations: 1),
+            _entry('far', trips: 200, stations: 90, climbed: 5000),
+            _entry('few', trips: 3),
+          ],
+          districtChampions: const [],
+        ),
+      );
+
+      final soulmate = report.soulmate!;
+      expect(soulmate.entry.userId, 'twin');
+      expect(soulmate.affinityPercent, greaterThanOrEqualTo(85));
+      expect(soulmate.sharedTraits, hasLength(2));
+      expect(
+        WrappedSoulmate.find(report.summary, [_entry('few', trips: 3)]),
+        isNull,
+      );
+    });
+
+    test('guarda el viaje más largo y la duración media', () {
+      final summary = WrappedSummary.fromJourneys(
+        year: 2026,
+        journeys: [
+          _trip('1', DateTime(2026, 5, 1), duration: 300),
+          _trip('2', DateTime(2026, 5, 2), duration: 900),
+        ],
+      );
+      expect(summary.longestTripSeconds, 900);
+      expect(summary.averageTripSeconds, 600);
+    });
+
     test('un año vacío no da premios', () {
       final report = WrappedReport.build(
         summary: WrappedSummary.fromJourneys(year: 2026, journeys: const []),

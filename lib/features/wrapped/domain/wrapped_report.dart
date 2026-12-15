@@ -23,6 +23,115 @@ class WrappedRank {
       total <= 1 ? 0 : ((total - position) * 100 / (total - 1)).round();
 }
 
+/// What two people's riding has most in common, for the soulmate screen.
+enum WrappedTrait {
+  tripCount,
+  tripDistance,
+  tripDuration,
+  nightShare,
+  climbing,
+  stationVariety,
+  tripsPerDay,
+}
+
+/// The person of the network whose yearly riding profile is closest to the
+/// user's. Only aggregate totals are compared.
+class WrappedSoulmate {
+  const WrappedSoulmate({
+    required this.entry,
+    required this.affinityPercent,
+    required this.sharedTraits,
+  });
+
+  /// People with fewer journeys say too little about how they ride.
+  static const minimumTrips = 5;
+
+  final WrappedNetworkEntry entry;
+  final int affinityPercent;
+
+  /// Up to two traits, most similar first.
+  final List<WrappedTrait> sharedTraits;
+
+  static WrappedSoulmate? find(
+    WrappedSummary summary,
+    Iterable<WrappedNetworkEntry> others,
+  ) {
+    if (summary.totalTrips < minimumTrips) return null;
+    final mine = _profile(
+      trips: summary.totalTrips,
+      distanceMeters: summary.totalDistanceMeters,
+      durationSeconds: summary.totalDurationSeconds,
+      activeDays: summary.activeDays,
+      nightTrips: summary.nightTrips,
+      climbedMeters: summary.climbedMeters,
+      stations: summary.distinctStations,
+    );
+    WrappedSoulmate? best;
+    var bestSimilarity = -1.0;
+    for (final entry in others) {
+      if (entry.totalTrips < minimumTrips) continue;
+      final theirs = _profile(
+        trips: entry.totalTrips,
+        distanceMeters: entry.totalDistanceMeters,
+        durationSeconds: entry.totalDurationSeconds,
+        activeDays: entry.activeDays,
+        nightTrips: entry.nightTrips,
+        climbedMeters: entry.climbedMeters,
+        stations: entry.distinctStations,
+      );
+      final differences = {
+        for (final trait in WrappedTrait.values)
+          trait: _relativeDifference(mine[trait]!, theirs[trait]!),
+      };
+      final similarity =
+          1 -
+          differences.values.fold<double>(0, (sum, value) => sum + value) /
+              differences.length;
+      if (similarity > bestSimilarity ||
+          (similarity == bestSimilarity &&
+              entry.userId.compareTo(best!.entry.userId) < 0)) {
+        bestSimilarity = similarity;
+        final ordered = differences.entries.toList()
+          ..sort((a, b) => a.value.compareTo(b.value));
+        best = WrappedSoulmate(
+          entry: entry,
+          affinityPercent: (similarity * 100).round(),
+          sharedTraits: List.unmodifiable(
+            ordered.take(2).map((difference) => difference.key),
+          ),
+        );
+      }
+    }
+    return best;
+  }
+
+  static Map<WrappedTrait, double> _profile({
+    required int trips,
+    required double distanceMeters,
+    required int durationSeconds,
+    required int activeDays,
+    required int nightTrips,
+    required double climbedMeters,
+    required int stations,
+  }) {
+    return {
+      WrappedTrait.tripCount: trips.toDouble(),
+      WrappedTrait.tripDistance: distanceMeters / trips,
+      WrappedTrait.tripDuration: durationSeconds / trips,
+      WrappedTrait.nightShare: nightTrips / trips,
+      WrappedTrait.climbing: climbedMeters / trips,
+      WrappedTrait.stationVariety: stations / trips,
+      WrappedTrait.tripsPerDay: activeDays == 0 ? 0 : trips / activeDays,
+    };
+  }
+
+  /// 0 when equal, 1 when one is zero and the other is not.
+  static double _relativeDifference(double a, double b) {
+    final scale = a.abs() > b.abs() ? a.abs() : b.abs();
+    return scale == 0 ? 0 : (a - b).abs() / scale;
+  }
+}
+
 enum WrappedAwardId {
   districtChampion,
   nightOwl,
@@ -85,6 +194,7 @@ class WrappedReport {
     required this.awards,
     required this.network,
     required this.networkSize,
+    this.soulmate,
   });
 
   static const minimumNetworkSize = 3;
@@ -99,6 +209,8 @@ class WrappedReport {
 
   /// People compared, the user included.
   final int networkSize;
+
+  final WrappedSoulmate? soulmate;
 
   bool get hasNetwork => ranks.isNotEmpty;
 
@@ -233,6 +345,7 @@ class WrappedReport {
       awards: List.unmodifiable(awards.take(maximumAwards)),
       network: network,
       networkSize: hasNetwork ? networkSize : 1,
+      soulmate: summary.isEmpty ? null : WrappedSoulmate.find(summary, others),
     );
   }
 }

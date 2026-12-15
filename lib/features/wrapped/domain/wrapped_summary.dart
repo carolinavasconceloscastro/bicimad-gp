@@ -30,6 +30,7 @@ class WrappedSummary {
     required this.totalTrips,
     required this.totalDistanceMeters,
     required this.totalDurationSeconds,
+    required this.longestTripSeconds,
     required this.activeDays,
     required this.longestStreakDays,
     required this.climbedMeters,
@@ -59,6 +60,7 @@ class WrappedSummary {
   final int totalTrips;
   final double totalDistanceMeters;
   final int totalDurationSeconds;
+  final int longestTripSeconds;
   final int activeDays;
   final int longestStreakDays;
   final double climbedMeters;
@@ -88,6 +90,9 @@ class WrappedSummary {
   bool get isEmpty => totalTrips == 0;
 
   int get dayTrips => totalTrips - nightTrips;
+
+  double? get averageTripSeconds =>
+      totalTrips == 0 ? null : totalDurationSeconds / totalTrips;
 
   double? get equivalentAverageSpeedKmh => totalDurationSeconds <= 0
       ? null
@@ -138,6 +143,7 @@ class WrappedSummary {
     final costs = <String?>[];
     var distance = 0.0;
     var duration = 0;
+    var longest = 0;
     var climbed = 0.0;
     var night = 0;
     var early = 0;
@@ -152,6 +158,7 @@ class WrappedSummary {
       days.add(DateTime(local.year, local.month, local.day));
       distance += journey.directDistanceMeters ?? 0;
       duration += journey.durationSeconds;
+      if (journey.durationSeconds > longest) longest = journey.durationSeconds;
       final elevation =
           netElevationOf?.call(journey) ?? journey.netElevationMeters;
       if (elevation != null && elevation > 0) {
@@ -227,6 +234,7 @@ class WrappedSummary {
       totalTrips: valid.length,
       totalDistanceMeters: distance,
       totalDurationSeconds: duration,
+      longestTripSeconds: longest,
       activeDays: days.length,
       longestStreakDays: _longestStreak(days),
       climbedMeters: climbed,

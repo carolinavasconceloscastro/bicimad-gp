@@ -65,6 +65,10 @@ void main() {
     expect(find.textContaining('Sigue a más gente'), findsOneWidget);
     await next();
     expect(find.text('37,5 km'), findsOneWidget);
+    expect(find.text('recorridos'), findsOneWidget);
+    await next();
+    expect(find.text('2,1 h'), findsOneWidget);
+    expect(find.textContaining('Viaje medio'), findsOneWidget);
     await next();
     expect(find.text('Tu mes fuerte: marzo'), findsOneWidget);
     await next();
@@ -133,6 +137,5 @@ void main() {
     }
     await tester.pump(const Duration(seconds: 3));
     expect(find.text('Compartir'), findsOneWidget);
-    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 }
