@@ -151,6 +151,11 @@ void main() {
       findsOneWidget,
     );
 
+    // Las tarjetas de racha y objetivo empujan la vitrina hacia abajo.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('achievement-badge-pit_stops')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('achievement-badge-pit_stops')));
     await tester.pumpAndSettle();
     expect(find.text('Progreso'), findsOneWidget);
