@@ -44,17 +44,20 @@ void main() {
             report: report,
             displayName: 'Carolina',
             onClose: () => closed = true,
+            autoAdvance: null,
           ),
         ),
       ),
     );
 
+    await tester.pump(const Duration(seconds: 3));
     expect(find.text('Tu 2026 en BiciMAD'), findsOneWidget);
     Future<void> next() async {
       await tester.tapAt(
         tester.getCenter(find.byType(WrappedStory)) + const Offset(150, 0),
       );
       await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
     }
 
     await next();
@@ -90,5 +93,46 @@ void main() {
       ),
     );
     expect(find.text('Aún no hay viajes'), findsOneWidget);
+  });
+
+  testWidgets('avanza sola y se detiene en la tarjeta final', (tester) async {
+    final report = WrappedReport.build(
+      summary: WrappedSummary.fromJourneys(
+        year: 2026,
+        journeys: [
+          Trip(
+            id: '1',
+            externalId: '1',
+            userId: 'me',
+            originStationId: 'S1',
+            originStationName: 'A',
+            destinationStationId: 'S2',
+            destinationStationName: 'B',
+            startedAt: DateTime(2026, 3, 1, 12),
+            durationSeconds: 300,
+            isShared: false,
+            directDistanceMeters: 1000,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: WrappedStory(
+            report: report,
+            displayName: 'X',
+            onClose: () {},
+            autoAdvance: const Duration(seconds: 1),
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 1100));
+    }
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Compartir'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 }

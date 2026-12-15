@@ -53,6 +53,7 @@ class WrappedStory extends StatefulWidget {
     required this.report,
     required this.displayName,
     required this.onClose,
+    this.autoAdvance = const Duration(seconds: 6),
     super.key,
   });
 
@@ -60,14 +61,61 @@ class WrappedStory extends StatefulWidget {
   final String displayName;
   final VoidCallback onClose;
 
+  /// Time each screen stays before moving on; null turns auto-advance off.
+  final Duration? autoAdvance;
+
   @override
   State<WrappedStory> createState() => _WrappedStoryState();
 }
 
-class _WrappedStoryState extends State<WrappedStory> {
+class _WrappedStoryState extends State<WrappedStory>
+    with SingleTickerProviderStateMixin {
   final _cardKey = GlobalKey();
+  late final AnimationController _progress;
   var _index = 0;
   var _sharing = false;
+  var _slideCount = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _progress =
+        AnimationController(
+          vsync: this,
+          duration: widget.autoAdvance ?? const Duration(seconds: 6),
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed) _goTo(_index + 1);
+        });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _restartProgress());
+  }
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    super.dispose();
+  }
+
+  bool get _isLast => _index >= _slideCount - 1;
+
+  void _restartProgress() {
+    if (!mounted) return;
+    if (widget.autoAdvance == null || _isLast) {
+      _progress.value = _isLast ? 1 : 0;
+      _progress.stop();
+      return;
+    }
+    _progress.forward(from: 0);
+  }
+
+  void _goTo(int index) {
+    final next = index.clamp(0, _slideCount - 1);
+    if (next == _index && next == _slideCount - 1) {
+      _restartProgress();
+      return;
+    }
+    setState(() => _index = next);
+    _restartProgress();
+  }
 
   List<Widget> _slides() {
     final report = widget.report;
@@ -91,14 +139,17 @@ class _WrappedStoryState extends State<WrappedStory> {
       ),
       _Slide(
         kicker: 'Viajes',
-        big: '${summary.totalTrips}',
+        bigChild: _CountUp(
+          end: summary.totalTrips.toDouble(),
+          format: (value) => '${value.round()}',
+        ),
         title: summary.totalTrips == 1 ? 'viaje' : 'viajes',
         body: wrappedRankText(report.ranks[WrappedMetric.trips]),
         footer: '${summary.activeDays} días con bici',
       ),
       _Slide(
         kicker: 'Distancia',
-        big: wrappedKm(summary.totalDistanceMeters),
+        bigChild: _CountUp(end: summary.totalDistanceMeters, format: wrappedKm),
         title: '${wrappedHours(summary.totalDurationSeconds)} pedaleando',
         body: wrappedDistanceComparison(summary.totalDistanceMeters),
         footer: summary.climbedMeters > 0
@@ -152,53 +203,98 @@ class _WrappedStoryState extends State<WrappedStory> {
   @override
   Widget build(BuildContext context) {
     final slides = _slides();
+    _slideCount = slides.length;
     final index = _index.clamp(0, slides.length - 1);
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
-          child: Row(
-            children: [
-              for (var i = 0; i < slides.length; i++)
-                Expanded(
-                  child: Container(
-                    height: 3,
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    decoration: BoxDecoration(
-                      color: i <= index ? Colors.white : Colors.white38,
-                      borderRadius: BorderRadius.circular(2),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeInOut,
+      color: _slideColors[index % _slideColors.length],
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
+            child: Row(
+              children: [
+                for (var i = 0; i < slides.length; i++)
+                  Expanded(
+                    child: Container(
+                      height: 3,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white38,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      alignment: Alignment.centerLeft,
+                      child: AnimatedBuilder(
+                        animation: _progress,
+                        builder: (context, _) => FractionallySizedBox(
+                          widthFactor: i < index
+                              ? 1
+                              : i == index
+                              ? _progress.value
+                              : 0,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
+                IconButton(
+                  tooltip: 'Cerrar',
+                  color: Colors.white,
+                  icon: const Icon(Icons.close),
+                  onPressed: widget.onClose,
                 ),
-              IconButton(
-                tooltip: 'Cerrar',
-                color: Colors.white,
-                icon: const Icon(Icons.close),
-                onPressed: widget.onClose,
+              ],
+            ),
+          ),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              // Hold to pause, as in stories.
+              onLongPressStart: (_) => _progress.stop(),
+              onLongPressEnd: (_) {
+                if (!_isLast && widget.autoAdvance != null) _progress.forward();
+              },
+              onTapUp: (details) {
+                final width = context.size?.width ?? 1;
+                _goTo(
+                  details.localPosition.dx < width / 3 ? index - 1 : index + 1,
+                );
+              },
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 450),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    scale: Tween(begin: 0.94, end: 1.0).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: KeyedSubtree(key: ValueKey(index), child: slides[index]),
               ),
-            ],
+            ),
           ),
-        ),
-        Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (details) {
-              final width = context.size?.width ?? 1;
-              setState(() {
-                if (details.localPosition.dx < width / 3) {
-                  _index = (index - 1).clamp(0, slides.length - 1);
-                } else {
-                  _index = (index + 1).clamp(0, slides.length - 1);
-                }
-              });
-            },
-            child: KeyedSubtree(key: ValueKey(index), child: slides[index]),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
+
+/// One background per screen, all dark enough for white text (≥ 4.5:1).
+const _slideColors = [
+  bicimadSocialBlue,
+  Color(0xFF102033),
+  Color(0xFF4A2A8C),
+  Color(0xFF00695C),
+  Color(0xFF8E1F48),
+];
 
 const _onBlue = TextStyle(color: Colors.white);
 
@@ -206,14 +302,14 @@ class _Slide extends StatelessWidget {
   const _Slide({
     required this.kicker,
     required this.title,
-    this.big,
+    this.bigChild,
     this.body,
     this.footer,
     this.child,
   });
 
   final String kicker;
-  final String? big;
+  final Widget? bigChild;
   final String title;
   final String? body;
   final String? footer;
@@ -222,48 +318,59 @@ class _Slide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).textTheme;
+    final bigStyle = theme.displayLarge
+        ?.merge(_onBlue)
+        .copyWith(fontWeight: FontWeight.w800);
+    var order = 0;
+    Widget reveal(Widget child) => _Reveal(order: order++, child: child);
     return Padding(
       padding: const EdgeInsets.all(28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(
-            kicker.toUpperCase(),
-            style: theme.labelLarge
-                ?.merge(_onBlue)
-                .copyWith(color: bicimadArcadeYellow, letterSpacing: 1.2),
+          reveal(
+            Text(
+              kicker.toUpperCase(),
+              style: theme.labelLarge
+                  ?.merge(_onBlue)
+                  .copyWith(color: bicimadArcadeYellow, letterSpacing: 1.2),
+            ),
           ),
           const SizedBox(height: 12),
-          if (big != null)
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                big!,
-                style: theme.displayLarge
-                    ?.merge(_onBlue)
-                    .copyWith(fontWeight: FontWeight.w800),
+          if (bigChild != null)
+            reveal(
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: DefaultTextStyle.merge(
+                  style: bigStyle,
+                  child: bigChild!,
+                ),
               ),
             ),
-          Text(
-            title,
-            style: theme.headlineMedium
-                ?.merge(_onBlue)
-                .copyWith(fontWeight: FontWeight.w700),
+          reveal(
+            Text(
+              title,
+              style: theme.headlineMedium
+                  ?.merge(_onBlue)
+                  .copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
           if (body != null) ...[
             const SizedBox(height: 16),
-            Text(body!, style: theme.titleMedium?.merge(_onBlue)),
+            reveal(Text(body!, style: theme.titleMedium?.merge(_onBlue))),
           ],
-          if (child != null) ...[const SizedBox(height: 24), child!],
+          if (child != null) ...[const SizedBox(height: 24), reveal(child!)],
           if (footer != null) ...[
             const SizedBox(height: 24),
-            Text(
-              footer!,
-              style: theme.bodyLarge
-                  ?.merge(_onBlue)
-                  .copyWith(color: Colors.white70),
+            reveal(
+              Text(
+                footer!,
+                style: theme.bodyLarge
+                    ?.merge(_onBlue)
+                    .copyWith(color: Colors.white70),
+              ),
             ),
           ],
         ],
@@ -308,7 +415,8 @@ class _WhenSlide extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Container(
+                      _Grow(
+                        delay: i,
                         height: maximum == 0
                             ? 0
                             : 96 * summary.tripsByMonth[i] / maximum,
@@ -379,7 +487,7 @@ class _AwardSlide extends StatelessWidget {
       kicker: award.scope == WrappedAwardScope.network
           ? 'Premio de tu red'
           : 'Premio',
-      big: text.emoji,
+      bigChild: _Pop(child: Text(text.emoji)),
       title: text.title,
       body: text.description,
     );
@@ -418,59 +526,64 @@ class _SummarySlide extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          RepaintBoundary(
-            key: cardKey,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'BiciMAD ${summary.year}',
-                    style: const TextStyle(
-                      color: bicimadSocialBlue,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 22,
-                    ),
-                  ),
-                  Text(displayName, style: const TextStyle(fontSize: 16)),
-                  const SizedBox(height: 16),
-                  for (final (label, value) in rows)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        children: [
-                          Expanded(child: Text(label)),
-                          Text(
-                            value,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ],
+          _Pop(
+            maxTurns: 0,
+            child: RepaintBoundary(
+              key: cardKey,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'BiciMAD ${summary.year}',
+                      style: const TextStyle(
+                        color: bicimadSocialBlue,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 22,
                       ),
                     ),
-                  if (report.awards.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final award in report.awards)
-                          Chip(
-                            label: Text(
-                              '${wrappedAwardText(award).emoji} '
-                              '${wrappedAwardText(award).title}',
+                    Text(displayName, style: const TextStyle(fontSize: 16)),
+                    const SizedBox(height: 16),
+                    for (final (label, value) in rows)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(label)),
+                            Text(
+                              value,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
+                          ],
+                        ),
+                      ),
+                    if (report.awards.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final award in report.awards)
+                            Chip(
+                              label: Text(
+                                '${wrappedAwardText(award).emoji} '
+                                '${wrappedAwardText(award).title}',
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -517,6 +630,113 @@ class WrappedBanner extends StatelessWidget {
         ),
         trailing: const Icon(Icons.chevron_right, color: Colors.white),
       ),
+    );
+  }
+}
+
+bool _animationsOff(BuildContext context) =>
+    MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+/// Fades and slides a line in, one after another by [order].
+class _Reveal extends StatelessWidget {
+  const _Reveal({required this.order, required this.child});
+
+  static const _step = 180;
+  static const _length = 500;
+
+  final int order;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_animationsOff(context)) return child;
+    final delay = order * _step;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: delay + _length),
+      curve: Interval(delay / (delay + _length), 1, curve: Curves.easeOutCubic),
+      child: child,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, 28 * (1 - value)),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Counts a figure up from zero.
+class _CountUp extends StatelessWidget {
+  const _CountUp({required this.end, required this.format});
+
+  final double end;
+  final String Function(double value) format;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_animationsOff(context)) return Text(format(end));
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: end),
+      duration: const Duration(milliseconds: 1400),
+      curve: Curves.easeOutExpo,
+      builder: (context, value, _) => Text(format(value)),
+    );
+  }
+}
+
+/// Springs in with a little overshoot and a wobble.
+class _Pop extends StatelessWidget {
+  const _Pop({required this.child, this.maxTurns = 0.04});
+
+  final Widget child;
+  final double maxTurns;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_animationsOff(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.elasticOut,
+      child: child,
+      builder: (context, value, child) => Transform.rotate(
+        angle: (1 - value) * maxTurns * 2 * 3.141592653589793,
+        child: Transform.scale(
+          scale: value.clamp(0.0, 1.3),
+          alignment: Alignment.centerLeft,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// A month bar that grows from the floor, left to right.
+class _Grow extends StatelessWidget {
+  const _Grow({
+    required this.delay,
+    required this.height,
+    required this.decoration,
+  });
+
+  final int delay;
+  final double height;
+  final Decoration decoration;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_animationsOff(context)) {
+      return Container(height: height, decoration: decoration);
+    }
+    final start = 300 + delay * 70;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: height),
+      duration: Duration(milliseconds: start + 600),
+      curve: Interval(start / (start + 600), 1, curve: Curves.easeOutBack),
+      builder: (context, value, _) =>
+          Container(height: value < 0 ? 0 : value, decoration: decoration),
     );
   }
 }
