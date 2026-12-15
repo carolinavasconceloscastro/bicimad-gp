@@ -231,5 +231,6 @@ String wrappedChallengeText(WrappedChallenge challenge) {
     WrappedChallengeUnit.trips =>
       '$remaining ${remaining == 1 ? 'viaje' : 'viajes'} más con tu bici favorita',
   };
-  return 'Te faltan $what para conseguirlo. ¿Lo logras el año que viene?';
+  final verb = remaining == 1 ? 'Te falta' : 'Te faltan';
+  return '$verb $what para conseguirlo. ¿Lo logras el año que viene?';
 }
