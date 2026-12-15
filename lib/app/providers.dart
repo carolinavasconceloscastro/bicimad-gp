@@ -53,6 +53,11 @@ import '../features/trips/domain/trip.dart';
 import '../features/trips/domain/trip_elevation.dart';
 import '../features/trips/domain/trip_history_sync.dart';
 import '../features/trips/domain/trip_metrics.dart';
+import '../features/wrapped/data/station_district_repository.dart';
+import '../features/wrapped/domain/station_district_lookup.dart';
+import '../features/wrapped/domain/wrapped_network.dart';
+import '../features/wrapped/domain/wrapped_report.dart';
+import '../features/wrapped/domain/wrapped_summary.dart';
 
 final secureKeyValueStoreProvider = Provider<SecureKeyValueStore>((ref) {
   return const FlutterSecureKeyValueStore();
@@ -1215,3 +1220,58 @@ class AuthController extends StateNotifier<AuthState> {
     }
   }
 }
+
+final stationDistrictRepositoryProvider = Provider<StationDistrictRepository>(
+  (ref) => StationDistrictRepository(),
+);
+
+final stationDistrictLookupProvider = FutureProvider<StationDistrictLookup>((
+  ref,
+) async {
+  final table = await ref.watch(stationDistrictRepositoryProvider).load();
+  final catalog = await ref
+      .watch(stationCatalogRepositoryProvider)
+      .getCatalog();
+  return StationDistrictLookup.fromJson(table, catalog: catalog);
+});
+
+/// The Wrapped of [year]: personal figures from the device, compared with the
+/// network when there is a social session. Without one, or if the social
+/// backend fails, the personal part is still shown.
+final wrappedReportProvider = FutureProvider.family<WrappedReport, int>((
+  ref,
+  year,
+) async {
+  final journeys = await ref.watch(myTripsProvider.future);
+  StationDistrictLookup? districts;
+  try {
+    districts = await ref.watch(stationDistrictLookupProvider.future);
+  } catch (_) {
+    districts = null;
+  }
+  TripElevationCalculator? elevation;
+  try {
+    elevation = await ref.watch(tripElevationCalculatorProvider.future);
+  } catch (_) {
+    elevation = null;
+  }
+  final summary = WrappedSummary.fromJourneys(
+    year: year,
+    journeys: journeys,
+    districts: districts,
+    netElevationOf: elevation == null
+        ? null
+        : (journey) => elevation!.forTrip(journey).netMeters,
+  );
+
+  var network = WrappedNetwork.empty;
+  final repository = ref.watch(socialRepositoryProvider);
+  if (!summary.isEmpty && repository.hasSession) {
+    try {
+      network = await repository.getWrappedNetwork(year);
+    } catch (_) {
+      // The personal Wrapped stays available while the backend is offline.
+    }
+  }
+  return WrappedReport.build(summary: summary, network: network);
+});

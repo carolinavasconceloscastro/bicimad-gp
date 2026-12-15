@@ -3,6 +3,7 @@ import '../../achievements/domain/achievement.dart';
 import '../../achievements/domain/achievement_ranking.dart';
 import '../../rankings/domain/community_route_ranking.dart';
 import '../../rankings/domain/head_to_head.dart';
+import '../../wrapped/domain/wrapped_network.dart';
 import 'follow_connection.dart';
 import 'profile_statistics.dart';
 import 'social_profile.dart';
@@ -79,6 +80,10 @@ abstract interface class SocialRepository {
   Future<HeadToHeadSummary> getHeadToHead(String otherUserId);
 
   Future<void> refreshOwnAchievements();
+
+  /// Yearly totals of the user and the people they follow, plus district
+  /// champions for the districts where the user rode that year.
+  Future<WrappedNetwork> getWrappedNetwork(int year);
 }
 
 enum SocialAuthFailureKind {

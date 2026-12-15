@@ -1,0 +1,149 @@
+import '../domain/wrapped_report.dart';
+
+class WrappedAwardText {
+  const WrappedAwardText({
+    required this.title,
+    required this.description,
+    required this.emoji,
+  });
+
+  final String title;
+  final String description;
+  final String emoji;
+}
+
+WrappedAwardText wrappedAwardText(WrappedAward award) {
+  final network = award.scope == WrappedAwardScope.network;
+  return switch (award.id) {
+    WrappedAwardId.districtChampion => WrappedAwardText(
+      title: 'Campeón del barrio',
+      description:
+          'Tienes el mejor tiempo de tu red en más rutas de '
+          '${award.detail ?? 'tu distrito'} que nadie.',
+      emoji: '🏆',
+    ),
+    WrappedAwardId.nightOwl => const WrappedAwardText(
+      title: 'Ave nocturna',
+      description: 'Hiciste más viajes de noche (21:00 a 07:00) que de día.',
+      emoji: '🦉',
+    ),
+    WrappedAwardId.climber => WrappedAwardText(
+      title: 'Escalador',
+      description: network
+          ? 'Nadie en tu red ha subido más metros que tú.'
+          : 'Has subido más de 1.000 metros de desnivel este año.',
+      emoji: '⛰️',
+    ),
+    WrappedAwardId.explorer => const WrappedAwardText(
+      title: 'Explorador',
+      description: 'Has usado más estaciones distintas que nadie en tu red.',
+      emoji: '🧭',
+    ),
+    WrappedAwardId.lightning => const WrappedAwardText(
+      title: 'Rayo',
+      description: 'La mejor velocidad media equivalente de tu red.',
+      emoji: '⚡',
+    ),
+    WrappedAwardId.unstoppable => const WrappedAwardText(
+      title: 'Imparable',
+      description: 'Dos semanas o más seguidas cogiendo la bici cada día.',
+      emoji: '🔥',
+    ),
+    WrappedAwardId.districtHopper => const WrappedAwardText(
+      title: 'Trotabarrios',
+      description: 'Has pasado por al menos 10 distritos de Madrid.',
+      emoji: '🗺️',
+    ),
+    WrappedAwardId.earlyBird => const WrappedAwardText(
+      title: 'Madrugador',
+      description: 'Casi la mitad de tus viajes empiezan antes de las 9:00.',
+      emoji: '🌅',
+    ),
+    WrappedAwardId.winterWarrior => const WrappedAwardText(
+      title: 'Guerrero del invierno',
+      description: 'Pedaleaste más en invierno que en verano.',
+      emoji: '❄️',
+    ),
+    WrappedAwardId.creatureOfHabit => const WrappedAwardText(
+      title: 'Rutinario',
+      description: 'Más de la mitad de tus viajes son tu ruta de siempre.',
+      emoji: '🔁',
+    ),
+    WrappedAwardId.loyalBike => const WrappedAwardText(
+      title: 'Fiel a su bici',
+      description: 'Has repetido la misma bici 5 veces o más.',
+      emoji: '🚲',
+    ),
+    WrappedAwardId.zenRider => const WrappedAwardText(
+      title: 'Paseante zen',
+      description: 'Sin prisa: disfrutas del paseo más que nadie.',
+      emoji: '🧘',
+    ),
+  };
+}
+
+String wrappedRankText(WrappedRank? rank) {
+  if (rank == null) {
+    return 'Sigue a más gente para compararte con tu red.';
+  }
+  if (rank.position == 1) {
+    return 'Número 1 de las ${rank.total} personas de tu red.';
+  }
+  return 'Puesto ${rank.position} de ${rank.total} en tu red: '
+      'más que el ${rank.beatsPercent} %.';
+}
+
+const _months = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+const _weekdays = [
+  'lunes',
+  'martes',
+  'miércoles',
+  'jueves',
+  'viernes',
+  'sábados',
+  'domingos',
+];
+
+String wrappedMonthName(int month) => _months[month - 1];
+
+String wrappedWeekdayName(int weekday) => _weekdays[weekday - 1];
+
+/// Straight-line distance from Puerta del Sol to Toledo, about 67 km.
+const _toledoKm = 67.0;
+
+String wrappedDistanceComparison(double meters) {
+  final km = meters / 1000;
+  if (km < _toledoKm) {
+    final share = (km / _toledoKm * 100).round();
+    return 'Llevas el $share % del camino de Sol a Toledo (en línea recta).';
+  }
+  final times = (km / _toledoKm).toStringAsFixed(1).replaceAll('.', ',');
+  return 'Como ir de Sol a Toledo $times veces (en línea recta).';
+}
+
+String wrappedHours(int seconds) {
+  final hours = seconds / 3600;
+  if (hours < 1) {
+    return '${(seconds / 60).round()} min';
+  }
+  return '${hours.toStringAsFixed(hours < 10 ? 1 : 0).replaceAll('.', ',')} h';
+}
+
+String wrappedKm(double meters) {
+  final km = meters / 1000;
+  return '${km.toStringAsFixed(km < 100 ? 1 : 0).replaceAll('.', ',')} km';
+}

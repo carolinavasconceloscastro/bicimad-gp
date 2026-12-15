@@ -91,6 +91,7 @@ flutter:
     - assets/data/legacy_route_models.sqlite
     - assets/data/legacy_route_models.manifest.json
     - assets/data/station_catalog_snapshot.json
+    - assets/data/station_districts.json
     - assets/data/station_terrain_10m.json
     - assets/data/station_terrain_10m.i16.gz
 

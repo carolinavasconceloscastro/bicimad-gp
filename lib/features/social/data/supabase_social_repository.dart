@@ -13,6 +13,7 @@ import '../../rankings/domain/community_route_ranking.dart';
 import '../../rankings/domain/head_to_head.dart';
 import '../../rankings/domain/route_key.dart';
 import '../../trips/domain/trip.dart';
+import '../../wrapped/domain/wrapped_network.dart';
 import '../domain/follow_connection.dart';
 import '../domain/profile_statistics.dart';
 import '../domain/social_profile.dart';
@@ -383,6 +384,48 @@ class SupabaseSocialRepository implements SocialRepository {
     await client.rpc('refresh_own_achievements');
   }
 
+  @override
+  Future<WrappedNetwork> getWrappedNetwork(int year) async {
+    _requireUserId();
+    final params = {'p_year': year};
+    final results = await Future.wait([
+      client.rpc('get_wrapped_network_stats', params: params),
+      client.rpc('get_wrapped_district_champions', params: params),
+    ]);
+    return WrappedNetwork(
+      entries: List.unmodifiable([
+        for (final row in _mapsFromResult(results[0]))
+          WrappedNetworkEntry(
+            userId: _requiredString(row['user_id']),
+            displayName: _requiredString(row['display_name']),
+            avatarKey: _optionalString(row['avatar_key']) ?? '1.png',
+            isCurrentUser: row['is_current_user'] == true,
+            totalTrips: _intValue(row['total_trips']),
+            totalDistanceMeters:
+                _doubleValue(row['total_distance_meters']) ?? 0,
+            totalDurationSeconds: _intValue(row['total_duration_seconds']),
+            activeDays: _intValue(row['active_days']),
+            climbedMeters: _doubleValue(row['climbed_meters']) ?? 0,
+            distinctStations: _intValue(row['distinct_stations']),
+            nightTrips: _intValue(row['night_trips']),
+          ),
+      ]),
+      districtChampions: List.unmodifiable([
+        for (final row in _mapsFromResult(results[1]))
+          WrappedDistrictChampion(
+            districtCode: _requiredString(row['district_code']),
+            districtName: _requiredString(row['district_name']),
+            userId: _requiredString(row['champion_user_id']),
+            displayName: _requiredString(row['display_name']),
+            avatarKey: _optionalString(row['avatar_key']) ?? '1.png',
+            isCurrentUser: row['is_current_user'] == true,
+            routeWins: _intValue(row['route_wins']),
+            contestedRoutes: _intValue(row['contested_routes']),
+          ),
+      ]),
+    );
+  }
+
   Future<void> _callFollowRpc(String function, String userId) async {
     await client.rpc(function, params: {'p_user_id': userId});
   }
@@ -653,6 +696,8 @@ class UnavailableSocialRepository implements SocialRepository {
   Future<void> upsertOwnTrips(List<Trip> trips) async => _unavailable();
   @override
   Future<void> refreshOwnAchievements() async => _unavailable();
+  @override
+  Future<WrappedNetwork> getWrappedNetwork(int year) async => _unavailable();
   @override
   Future<void> verifyOtp({
     required String normalizedEmail,

@@ -8,6 +8,7 @@ import 'package:bicimad_social/features/rankings/domain/community_route_ranking.
 import 'package:bicimad_social/features/rankings/domain/head_to_head.dart';
 import 'package:bicimad_social/features/rankings/domain/route_key.dart';
 import 'package:bicimad_social/features/trips/domain/trip.dart';
+import 'package:bicimad_social/features/wrapped/domain/wrapped_network.dart';
 
 class FakeSocialRepository implements SocialRepository {
   FakeSocialRepository({
@@ -29,6 +30,7 @@ class FakeSocialRepository implements SocialRepository {
     this.sendOtpError,
     this.sendOtpHandler,
     this.restoreSessionHandler,
+    this.wrappedNetwork = WrappedNetwork.empty,
   }) : ownTrips = [...ownTrips],
        achievements = [...achievements],
        achievementRankings = {...achievementRankings},
@@ -46,6 +48,7 @@ class FakeSocialRepository implements SocialRepository {
   final Object? sendOtpError;
   final Future<void> Function(String email)? sendOtpHandler;
   final Future<bool> Function()? restoreSessionHandler;
+  WrappedNetwork wrappedNetwork;
   final List<List<Trip>> uploadedTripBatches = [];
   final List<String> sentOtpEmails = [];
   final List<String> verifiedOtpTokens = [];
@@ -235,5 +238,11 @@ class FakeSocialRepository implements SocialRepository {
   @override
   Future<void> refreshOwnAchievements() async {
     operations.add('refreshOwnAchievements');
+  }
+
+  @override
+  Future<WrappedNetwork> getWrappedNetwork(int year) async {
+    operations.add('getWrappedNetwork:$year');
+    return wrappedNetwork;
   }
 }

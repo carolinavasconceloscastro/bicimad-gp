@@ -100,9 +100,7 @@ class SocialTripSyncService {
     final calculator = await loader();
     return [
       for (final trip in trips)
-        trip.copyWith(
-          netElevationMeters: calculator.forTrip(trip).netMeters,
-        ),
+        trip.copyWith(netElevationMeters: calculator.forTrip(trip).netMeters),
     ];
   }
 }
