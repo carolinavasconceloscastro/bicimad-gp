@@ -19,11 +19,20 @@ class TripLaunchHeader extends StatefulWidget {
   const TripLaunchHeader({
     required this.durationSeconds,
     required this.avatarAsset,
+    this.personalBestSeconds,
     super.key,
   });
 
   final int durationSeconds;
   final String avatarAsset;
+
+  /// Mejor tiempo propio en esta ruta (incluido este viaje). Si este viaje
+  /// lo iguala, al cruzar la meta se celebra el récord; si no, se dice a
+  /// cuánto se ha quedado, para dar un objetivo concreto la próxima vez.
+  final int? personalBestSeconds;
+
+  bool get isPersonalBest =>
+      personalBestSeconds != null && durationSeconds <= personalBestSeconds!;
 
   @override
   State<TripLaunchHeader> createState() => _TripLaunchHeaderState();
@@ -31,11 +40,18 @@ class TripLaunchHeader extends StatefulWidget {
 
 class _TripLaunchHeaderState extends State<TripLaunchHeader>
     with SingleTickerProviderStateMixin {
-  static const _lightsEnd = 0.36;
+  // Línea de tiempo en milisegundos: semáforo, carrera y, si hay récord,
+  // un último tramo para el confeti.
+  static const _lightsMs = 940.0;
+  static const _rideEndMs = 2600.0;
+  static const _confettiMs = 1300.0;
+
+  late final double _totalMs =
+      _rideEndMs + (widget.isPersonalBest ? _confettiMs : 0);
 
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2600),
+    duration: Duration(milliseconds: _totalMs.round()),
   );
   var _started = false;
 
@@ -83,11 +99,18 @@ class _TripLaunchHeaderState extends State<TripLaunchHeader>
 
   Widget _buildFrame(BuildContext context, double t) {
     final textTheme = Theme.of(context).textTheme;
-    final ride = ((t - _lightsEnd) / (1 - _lightsEnd)).clamp(0.0, 1.0);
+    final ms = t * _totalMs;
+    final ride = ((ms - _lightsMs) / (_rideEndMs - _lightsMs)).clamp(0.0, 1.0);
     final rideEased = Curves.easeInOutCubic.transform(ride);
     final elapsed = (widget.durationSeconds * rideEased).round();
-    final green = t >= _lightsEnd;
-    final redCount = green ? 0 : (t / (_lightsEnd / 3)).floor().clamp(0, 3);
+    final green = ms >= _lightsMs;
+    final redCount = green ? 0 : (ms / (_lightsMs / 3)).floor().clamp(0, 3);
+    final finished = ride >= 1;
+    final confetti = widget.isPersonalBest
+        ? ((ms - _rideEndMs) / _confettiMs).clamp(0.0, 1.0)
+        : 0.0;
+    final best = widget.personalBestSeconds;
+    final gap = best == null ? null : widget.durationSeconds - best;
 
     return SizedBox(
       height: 148,
@@ -128,6 +151,21 @@ class _TripLaunchHeaderState extends State<TripLaunchHeader>
               ],
             ),
           ),
+          if (finished && gap != null)
+            Positioned(
+              right: 16,
+              top: 60,
+              child: _ResultChip(
+                isRecord: widget.isPersonalBest,
+                gapSeconds: gap,
+              ),
+            ),
+          if (confetti > 0 && confetti < 1)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _ConfettiPainter(confetti)),
+              ),
+            ),
           Positioned(
             right: 16,
             top: 24,
@@ -202,6 +240,101 @@ class _TripLaunchHeaderState extends State<TripLaunchHeader>
       ),
     );
   }
+}
+
+class _ResultChip extends StatelessWidget {
+  const _ResultChip({required this.isRecord, required this.gapSeconds});
+
+  final bool isRecord;
+  final int gapSeconds;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = isRecord
+        ? '¡Récord personal!'
+        : 'A ${formatDurationSeconds(gapSeconds)} de tu récord';
+    return EntranceFadeSlide(
+      scaleFrom: 0.7,
+      offset: Offset.zero,
+      duration: const Duration(milliseconds: 420),
+      child: DecoratedBox(
+        key: ValueKey(isRecord ? 'trip-launch-record' : 'trip-launch-gap'),
+        decoration: BoxDecoration(
+          color: isRecord
+              ? bicimadArcadeYellow
+              : Colors.black.withValues(alpha: 0.32),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isRecord ? Icons.workspace_premium : Icons.flag_outlined,
+                size: 15,
+                color: isRecord ? const Color(0xFF503D00) : Colors.white,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'Roboto',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  color: isRecord ? const Color(0xFF503D00) : Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Confeti que cae una sola vez al batir el récord.
+class _ConfettiPainter extends CustomPainter {
+  const _ConfettiPainter(this.progress);
+
+  final double progress;
+
+  static const _colors = [
+    bicimadArcadeYellow,
+    Colors.white,
+    AppPalette.success,
+    AppPalette.danger,
+    Color(0xFF8CC8FF),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final random = math.Random(42);
+    final fade = progress < 0.75 ? 1.0 : (1 - progress) / 0.25;
+    for (var i = 0; i < 46; i++) {
+      final x0 = size.width * (0.45 + random.nextDouble() * 0.55);
+      final vx = (random.nextDouble() - 0.5) * size.width * 0.7;
+      final vy = -size.height * (0.6 + random.nextDouble() * 0.7);
+      final gravity = size.height * 2.4;
+      final t = progress;
+      final x = x0 + vx * t;
+      final y0 = size.height * (0.35 + random.nextDouble() * 0.4);
+      final y = y0 + vy * t + gravity * t * t / 2;
+      final paint = Paint()
+        ..color = _colors[i % _colors.length].withValues(alpha: fade);
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(
+        random.nextDouble() * math.pi + t * 9 * (i.isEven ? 1 : -1),
+      );
+      canvas.drawRect(const Rect.fromLTWH(-3, -1.5, 6, 3), paint);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ConfettiPainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }
 
 class _StartLights extends StatelessWidget {

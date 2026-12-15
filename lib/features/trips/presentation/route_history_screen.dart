@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -102,6 +104,11 @@ class RouteHistoryScreen extends ConsumerWidget {
                   _RouteOverviewCard(
                     trip: selectedTrip,
                     avatarAsset: avatarAsset,
+                    personalBestSeconds: trips.length < 2
+                        ? null
+                        : trips
+                              .map((trip) => trip.durationSeconds)
+                              .reduce(math.min),
                     elevationCalculator: elevationCalculator,
                     stages: selectedStages,
                     stageNavigationTargets: stageNavigationTargets,
@@ -221,6 +228,7 @@ class _RouteOverviewCard extends StatelessWidget {
   const _RouteOverviewCard({
     required this.trip,
     required this.avatarAsset,
+    required this.personalBestSeconds,
     required this.elevationCalculator,
     required this.stages,
     required this.stageNavigationTargets,
@@ -231,6 +239,7 @@ class _RouteOverviewCard extends StatelessWidget {
 
   final Trip trip;
   final String avatarAsset;
+  final int? personalBestSeconds;
   final TripElevationCalculator? elevationCalculator;
   final List<Trip> stages;
   final List<Trip?> stageNavigationTargets;
@@ -263,6 +272,7 @@ class _RouteOverviewCard extends StatelessWidget {
             key: ValueKey('trip-launch-${trip.id}'),
             durationSeconds: trip.durationSeconds,
             avatarAsset: avatarAsset,
+            personalBestSeconds: personalBestSeconds,
           ),
           Padding(
             padding: const EdgeInsets.all(16),

@@ -10,6 +10,7 @@ import '../core/diagnostics/ranking_performance.dart';
 import '../core/errors/app_exception.dart';
 import '../core/network/http_transport.dart';
 import '../core/storage/secure_key_value_store.dart';
+import '../features/engagement/domain/weekly_streak.dart';
 import '../features/authentication/data/bicimad_secure_storage.dart';
 import '../features/authentication/data/mpass_api_client.dart';
 import '../features/authentication/data/real_bicimad_repository.dart';
@@ -438,6 +439,15 @@ final generalTripMetricsProvider = FutureProvider<GeneralTripMetrics>((
   return GeneralTripMetrics.fromTrips(
     trips: trips,
     coverageIntervals: intervals,
+  );
+});
+
+/// Racha semanal a partir de los viajes propios (ver [WeeklyStreak]).
+final weeklyStreakProvider = FutureProvider<WeeklyStreak>((ref) async {
+  final trips = await ref.watch(myTripsProvider.future);
+  return WeeklyStreak.fromTripStarts(
+    trips.map((trip) => trip.startedAt),
+    now: DateTime.now(),
   );
 });
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../../app/theme.dart';
 import '../domain/achievement.dart';
 
 class AchievementBadgeViewData {
@@ -9,6 +10,7 @@ class AchievementBadgeViewData {
     required this.level,
     required this.assetPath,
     this.progress,
+    this.latestUnlockAt,
   });
 
   factory AchievementBadgeViewData.fromProgress(AchievementProgress progress) {
@@ -17,6 +19,11 @@ class AchievementBadgeViewData {
       level: progress.currentLevel,
       assetPath: progress.visibleAssetPath,
       progress: progress.progress,
+      latestUnlockAt: progress.unlocks.values.fold<DateTime?>(
+        null,
+        (latest, date) =>
+            latest == null || date.isAfter(latest) ? date : latest,
+      ),
     );
   }
 
@@ -33,6 +40,18 @@ class AchievementBadgeViewData {
   final AchievementLevelDefinition? level;
   final String assetPath;
   final int? progress;
+
+  /// Fecha del último nivel desbloqueado, si se conoce.
+  final DateTime? latestUnlockAt;
+
+  /// Un nivel conseguido en los últimos 7 días se marca como nuevo, para
+  /// que el logro se note la próxima vez que entres.
+  bool isRecentUnlock(DateTime now) {
+    final unlockedAt = latestUnlockAt;
+    return unlockedAt != null &&
+        !unlockedAt.isAfter(now) &&
+        now.difference(unlockedAt) <= const Duration(days: 7);
+  }
 
   int get earnedLevelCount {
     final currentLevel = level;
@@ -155,6 +174,18 @@ class AchievementShowcase extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
+            if (orderedBadges.isEmpty)
+              Padding(
+                key: const ValueKey('achievement-showcase-empty'),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  'Todavía no tienes insignias. Tu próximo objetivo '
+                  'te dice cuál está más cerca.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             SingleChildScrollView(
               key: const ValueKey('achievement-badge-scroll'),
               scrollDirection: Axis.horizontal,
@@ -218,11 +249,45 @@ class _AchievementBadge extends StatelessWidget {
                   maxWidth: 86,
                   minHeight: 86,
                   maxHeight: 86,
-                  child: SvgPicture.asset(
-                    data.assetPath,
-                    key: ValueKey('achievement-asset-${data.assetPath}'),
-                    width: 86,
-                    height: 86,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      SvgPicture.asset(
+                        data.assetPath,
+                        key: ValueKey('achievement-asset-${data.assetPath}'),
+                        width: 86,
+                        height: 86,
+                      ),
+                      if (data.isRecentUnlock(DateTime.now()))
+                        Positioned(
+                          top: 6,
+                          right: 4,
+                          child: DecoratedBox(
+                            key: ValueKey(
+                              'achievement-new-${data.definition.id}',
+                            ),
+                            decoration: BoxDecoration(
+                              color: bicimadArcadeYellow,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
+                              child: Text(
+                                'NUEVO',
+                                style: TextStyle(
+                                  fontFamily: 'Roboto',
+                                  color: Color(0xFF241B00),
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),

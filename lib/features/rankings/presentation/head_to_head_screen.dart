@@ -8,6 +8,7 @@ import '../../../app/theme.dart';
 import '../../../shared/widgets/motion.dart';
 import '../../../shared/widgets/profile_avatar.dart';
 import '../../social/domain/social_profile.dart';
+import '../../engagement/domain/rematch.dart';
 import '../domain/head_to_head.dart';
 import 'head_to_head_arena.dart';
 
@@ -82,6 +83,20 @@ class _HeadToHeadScreenState extends ConsumerState<HeadToHeadScreen> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
         _HeadToHeadHeader(current: current, other: other, summary: summary),
+        if (easiestRematch(summary.entries) case final rematch?) ...[
+          const SizedBox(height: 10),
+          EntranceFadeSlide(
+            delay: const Duration(milliseconds: 2100),
+            child: _RematchCard(
+              entry: rematch,
+              otherName: other.displayName,
+              onTap: () => context.push(
+                '/route-history/${rematch.routeKey.originStationId}/'
+                '${rematch.routeKey.destinationStationId}?view=rankings&mode=community',
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         _HeadToHeadFilterBar(
           filter: _filter,
@@ -259,6 +274,94 @@ class _HeadToHeadHeader extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// Llamada a la acción: la ruta más fácil para darle la vuelta al marcador.
+class _RematchCard extends StatelessWidget {
+  const _RematchCard({
+    required this.entry,
+    required this.otherName,
+    required this.onTap,
+  });
+
+  final HeadToHeadEntry entry;
+  final String otherName;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final gap = -entry.differenceMilliseconds;
+    final message = gap == 0
+        ? 'Estáis empatados: un segundo menos y es tuya'
+        : 'Te ${gap == 1000 ? 'falta' : 'faltan'} '
+              '${_formatGap(gap)} para ganar a $otherName';
+    return Card(
+      key: const ValueKey('head-to-head-rematch'),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: bicimadArcadeYellow.withValues(alpha: 0.16),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.sports_score_rounded,
+                  color: bicimadArcadeYellow,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Tu revancha más fácil',
+                      style: textTheme.labelMedium?.copyWith(
+                        color: AppPalette.textMuted,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '${entry.originStationName} → '
+                      '${entry.destinationStationName}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      message,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: bicimadArcadeYellow,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppPalette.textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _formatGap(int milliseconds) {
+    final seconds = milliseconds / 1000;
+    if (seconds >= 60) return formatDurationSeconds(seconds.round());
+    if (milliseconds % 1000 == 0) return '${seconds.round()} s';
+    return '${seconds.toStringAsFixed(1).replaceAll('.', ',')} s';
   }
 }
 

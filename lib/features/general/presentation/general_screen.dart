@@ -10,8 +10,11 @@ import '../../../shared/widgets/async_state_view.dart';
 import '../../../shared/widgets/arcade_user_stats_card.dart';
 import '../../../shared/widgets/docking_station_icon.dart';
 import '../../../shared/widgets/menu_app_bar.dart';
+import '../../../shared/widgets/motion.dart';
 import '../../achievements/presentation/achievement_detail_screen.dart';
 import '../../achievements/presentation/achievement_showcase.dart';
+import '../../engagement/domain/next_goal.dart';
+import '../../engagement/presentation/engagement_cards.dart';
 import '../../trips/domain/trip_metrics.dart';
 import '../domain/station_usage.dart';
 import 'station_map_interaction.dart';
@@ -28,6 +31,7 @@ class GeneralScreen extends ConsumerWidget {
     final displayName = ref.watch(currentDisplayNameProvider);
     final socialProfile = ref.watch(currentSocialProfileProvider);
     final achievementsAsync = ref.watch(ownAchievementProgressProvider);
+    final streak = ref.watch(weeklyStreakProvider).valueOrNull;
     final socialDetails = socialProfile == null
         ? null
         : ref
@@ -85,7 +89,36 @@ class GeneralScreen extends ConsumerWidget {
                           initiallySelected: stationUsages.first,
                         ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
+                EntranceFadeSlide(
+                  delay: const Duration(milliseconds: 120),
+                  child: Builder(
+                    builder: (context) {
+                      final progresses = achievementsAsync.valueOrNull;
+                      final goal = progresses == null
+                          ? null
+                          : pickNextGoal(progresses);
+                      return EngagementRow(
+                        streak: streak,
+                        goal: goal,
+                        onGoalTap: goal == null
+                            ? null
+                            : () => Navigator.of(context).push<void>(
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      OwnAchievementDetailScreen(
+                                        progress: goal,
+                                        avatarAsset:
+                                            avatarAsync.valueOrNull ??
+                                            'assets/avatar/1.png',
+                                      ),
+                                ),
+                              ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 10),
                 achievementsAsync.when(
                   data: (progresses) => AchievementShowcase(
                     badges: [
@@ -344,10 +377,7 @@ class _StreetTileMapState extends State<_StreetTileMap> {
         onPointerCancel: (event, point) => _pointerFinished(event.pointer),
       ),
       children: [
-        if (widget.showTiles)
-          CartoTileLayer()
-        else
-          const _FallbackMapLayer(),
+        if (widget.showTiles) CartoTileLayer() else const _FallbackMapLayer(),
         MarkerLayer(
           markers: [
             for (final usage in orderedUsages)
