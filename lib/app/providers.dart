@@ -1275,3 +1275,6 @@ final wrappedReportProvider = FutureProvider.family<WrappedReport, int>((
   }
   return WrappedReport.build(summary: summary, network: network);
 });
+
+/// Current time, overridable in tests (decides when the Wrapped is offered).
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

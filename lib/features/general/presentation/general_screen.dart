@@ -16,6 +16,7 @@ import '../../achievements/presentation/achievement_showcase.dart';
 import '../../engagement/domain/next_goal.dart';
 import '../../engagement/presentation/engagement_cards.dart';
 import '../../trips/domain/trip_metrics.dart';
+import '../../wrapped/presentation/wrapped_screen.dart';
 import '../domain/station_usage.dart';
 import 'station_map_interaction.dart';
 
@@ -29,6 +30,7 @@ class GeneralScreen extends ConsumerWidget {
     final avatarAsync = ref.watch(selectedAvatarProvider);
     final showMapTiles = ref.watch(stationUsageMapTilesEnabledProvider);
     final displayName = ref.watch(currentDisplayNameProvider);
+    final wrappedYear = wrappedYearOffered(ref.watch(clockProvider)());
     final socialProfile = ref.watch(currentSocialProfileProvider);
     final achievementsAsync = ref.watch(ownAchievementProgressProvider);
     final streak = ref.watch(weeklyStreakProvider).valueOrNull;
@@ -119,6 +121,13 @@ class GeneralScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
+                if (wrappedYear != null) ...[
+                  WrappedBanner(
+                    year: wrappedYear,
+                    onTap: () => context.push('/wrapped/$wrappedYear'),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 achievementsAsync.when(
                   data: (progresses) => AchievementShowcase(
                     badges: [

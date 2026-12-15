@@ -21,6 +21,7 @@ import '../features/social/presentation/social_profile_screen.dart';
 import '../features/trips/presentation/route_history_screen.dart';
 import '../features/trips/presentation/trip_detail_screen.dart';
 import '../features/trips/presentation/trips_screen.dart';
+import '../features/wrapped/presentation/wrapped_screen.dart';
 import '../shared/widgets/motion.dart';
 import 'providers.dart';
 
@@ -113,6 +114,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/head-to-head/:otherUserId',
         builder: (context, state) =>
             HeadToHeadScreen(otherUserId: state.pathParameters['otherUserId']!),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/wrapped/:year',
+        builder: (context, state) {
+          final year = int.tryParse(state.pathParameters['year'] ?? '');
+          return WrappedScreen(year: year ?? DateTime.now().year);
+        },
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
