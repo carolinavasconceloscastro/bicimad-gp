@@ -117,7 +117,6 @@ class AchievementShowcase extends StatelessWidget {
     );
     return Card(
       key: const ValueKey('achievement-showcase'),
-      color: Colors.white,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         child: Column(
@@ -182,7 +181,6 @@ class AchievementShowcaseLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Card(
-      color: Colors.white,
       child: SizedBox(
         height: 122,
         child: Center(child: CircularProgressIndicator()),

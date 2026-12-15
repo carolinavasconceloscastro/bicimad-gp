@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/theme.dart';
 import '../../../core/config/app_identity.dart';
+import '../../../shared/widgets/brand_backdrop.dart';
+import '../../../shared/widgets/motion.dart';
+import '../../../shared/widgets/riding_cyclist_strip.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -37,115 +41,157 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
     final textTheme = Theme.of(context).textTheme;
 
+    Widget step(int index, Widget child) => EntranceFadeSlide(
+      delay: Duration(milliseconds: 90 * index),
+      child: child,
+    );
+
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _LoginLogo(),
-                    const SizedBox(height: 18),
-                    Text(
-                      appDisplayName,
-                      textAlign: TextAlign.center,
-                      style: textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
+      body: BrandBackdrop(
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const EntranceFadeSlide(
+                        scaleFrom: 0.8,
+                        offset: Offset.zero,
+                        duration: Duration(milliseconds: 650),
+                        child: _LoginLogo(),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              'Introduce tu usuario y contraseña de BiciMAD',
-                              maxLines: 1,
-                              style: textTheme.bodyMedium?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
+                      const SizedBox(height: 22),
+                      step(
+                        1,
+                        Text(
+                          appDisplayName,
+                          textAlign: TextAlign.center,
+                          style: textTheme.displaySmall,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      step(
+                        2,
+                        Text(
+                          'Tus viajes en BiciMAD, en modo carrera.',
+                          textAlign: TextAlign.center,
+                          style: textTheme.bodyLarge?.copyWith(
+                            color: AppPalette.textMuted,
+                          ),
+                        ),
+                      ),
+                      const RidingCyclistStrip(
+                        height: 48,
+                        delay: Duration(milliseconds: 250),
+                      ),
+                      const SizedBox(height: 18),
+                      step(
+                        3,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  'Introduce tu usuario y contraseña de BiciMAD',
+                                  maxLines: 1,
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                            IconButton(
+                              key: const ValueKey('login_credentials_info'),
+                              onPressed: _showCredentialsInfo,
+                              tooltip: 'Información sobre tus credenciales',
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 32,
+                                height: 32,
+                              ),
+                              padding: EdgeInsets.zero,
+                              icon: const Icon(Icons.info_outline, size: 21),
+                            ),
+                          ],
                         ),
-                        IconButton(
-                          key: const ValueKey('login_credentials_info'),
-                          onPressed: _showCredentialsInfo,
-                          tooltip: 'Información sobre tus credenciales',
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints.tightFor(
-                            width: 32,
-                            height: 32,
+                      ),
+                      const SizedBox(height: 16),
+                      step(
+                        4,
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'Email',
+                            prefixIcon: Icon(Icons.mail_outline),
                           ),
-                          padding: EdgeInsets.zero,
-                          icon: const Icon(Icons.info_outline, size: 21),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Introduce tu email.';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      step(
+                        5,
+                        TextFormField(
+                          controller: _passwordController,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Contraseña',
+                            prefixIcon: Icon(Icons.lock_outline),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Introduce tu contraseña.';
+                            }
+                            return null;
+                          },
+                          onFieldSubmitted: (_) => _submit(),
+                        ),
+                      ),
+                      if (authState.errorMessage != null) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          authState.errorMessage!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 24),
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Email',
-                        prefixIcon: Icon(Icons.mail_outline),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Introduce tu email.';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Contraseña',
-                        prefixIcon: Icon(Icons.lock_outline),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Introduce tu contraseña.';
-                        }
-                        return null;
-                      },
-                      onFieldSubmitted: (_) => _submit(),
-                    ),
-                    if (authState.errorMessage != null) ...[
-                      const SizedBox(height: 16),
-                      Text(
-                        authState.errorMessage!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+                      const SizedBox(height: 24),
+                      step(
+                        6,
+                        FilledButton.icon(
+                          onPressed: authState.isLoading ? null : _submit,
+                          icon: authState.isLoading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.login),
+                          label: const Text('Entrar con MPass'),
                         ),
                       ),
                     ],
-                    const SizedBox(height: 24),
-                    FilledButton.icon(
-                      onPressed: authState.isLoading ? null : _submit,
-                      icon: authState.isLoading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.login),
-                      label: const Text('Entrar con MPass'),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -194,38 +240,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 class _LoginLogo extends StatelessWidget {
   const _LoginLogo();
 
-  static const _assetPath = 'assets/logo/bicimad_bikes_blue.png';
-
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Center(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: colorScheme.outlineVariant),
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: colorScheme.shadow.withValues(alpha: 0.10),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: SizedBox.square(
-            dimension: 78,
-            child: Image.asset(
-              _assetPath,
-              key: const ValueKey('login_bikes_logo'),
-              fit: BoxFit.contain,
-            ),
-          ),
-        ),
-      ),
+    return const Center(
+      child: BrandLogoTile(size: 96, imageKey: ValueKey('login_bikes_logo')),
     );
   }
 }

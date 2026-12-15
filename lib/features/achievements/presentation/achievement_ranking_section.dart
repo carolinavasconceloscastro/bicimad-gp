@@ -22,7 +22,6 @@ class AchievementCommunityRankingSection extends ConsumerWidget {
     final ranking = ref.watch(achievementRankingProvider(definition.id));
     return Card(
       key: const ValueKey('achievement-community-ranking'),
-      color: Colors.white,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         child: Column(

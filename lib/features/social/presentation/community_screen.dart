@@ -47,7 +47,7 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
           child: Column(
             children: [
               const Material(
-                color: Colors.white,
+                color: Colors.transparent,
                 child: TabBar(
                   isScrollable: true,
                   tabs: [

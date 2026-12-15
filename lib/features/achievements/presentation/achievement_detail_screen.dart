@@ -99,7 +99,6 @@ class _OwnAchievementDetailScreenState
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 sliver: SliverToBoxAdapter(
                   child: Card(
-                    color: Colors.white,
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(
@@ -159,9 +158,6 @@ class _FavoriteBikeSelector extends StatelessWidget {
         labelText: bikeIds.length == 1
             ? 'Bicicleta favorita'
             : 'Bicicletas favoritas',
-        filled: true,
-        fillColor: Colors.white,
-        border: const OutlineInputBorder(),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       ),
       child: DropdownButtonHideUnderline(
@@ -196,7 +192,6 @@ class _OwnAchievementOverviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       key: const ValueKey('achievement-overview-card'),
-      color: Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -242,7 +237,6 @@ class PublicAchievementDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Card(
-              color: Colors.white,
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: _DetailValue(
@@ -277,7 +271,6 @@ class _AchievementHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: _AchievementHeaderContent(

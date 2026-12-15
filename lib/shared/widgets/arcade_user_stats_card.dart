@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme.dart';
+
 import '../../core/models/profile_statistics_values.dart';
 import '../../core/utils/duration_formatters.dart';
 import '../../core/utils/metric_formatters.dart';
@@ -73,16 +75,14 @@ class ArcadeUserStatsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Card(
       key: const ValueKey('arcade-user-stats-card'),
       clipBehavior: Clip.antiAlias,
-      color: Colors.white,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ColoredBox(
-            color: colorScheme.primary,
+          DecoratedBox(
+            decoration: const BoxDecoration(gradient: AppPalette.brandGradient),
             child: Stack(
               children: [
                 Positioned.fill(
@@ -703,23 +703,21 @@ class _PrivateStatisticsState extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(8),
+        color: Colors.black.withValues(alpha: 0.24),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
         child: Column(
           children: [
-            Icon(
-              Icons.lock_outline,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+            const Icon(Icons.lock_outline, color: Colors.white),
             const SizedBox(height: 8),
             Text(
               'Estadísticas privadas',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
+                color: Colors.white,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -745,11 +743,14 @@ class _HeaderChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white.withValues(alpha: 0.94),
-      borderRadius: BorderRadius.circular(8),
+      color: Colors.black.withValues(alpha: 0.24),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
+      ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Column(
@@ -762,16 +763,17 @@ class _HeaderChip extends StatelessWidget {
                 child: Text(
                   label,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w900,
+                    color: Colors.white.withValues(alpha: 0.74),
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
               Text(
                 value,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -787,7 +789,7 @@ class _ArcadeHeaderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.12)
+      ..color = Colors.white.withValues(alpha: 0.08)
       ..strokeWidth = 7
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;

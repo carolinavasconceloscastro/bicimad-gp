@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:bicimad_social/app/providers.dart';
+import 'package:bicimad_social/app/theme.dart';
 import 'package:bicimad_social/features/rankings/domain/route_key.dart';
 import 'package:bicimad_social/features/rankings/domain/community_route_ranking.dart';
 import 'package:bicimad_social/features/social/domain/social_profile.dart';
@@ -940,7 +941,7 @@ void main() {
     expect(tripRankAccentColor(1), tripRankGoldAccent);
     expect(tripRankAccentColor(2), tripRankSilverAccent);
     expect(tripRankAccentColor(3), tripRankBronzeAccent);
-    expect(tripRankAccentColor(4), Colors.black);
+    expect(tripRankAccentColor(4), AppPalette.text);
     expect(tripRankBackgroundColor(1), isNot(Colors.transparent));
     expect(tripRankBackgroundColor(2), isNot(Colors.transparent));
     expect(tripRankBackgroundColor(3), isNot(Colors.transparent));

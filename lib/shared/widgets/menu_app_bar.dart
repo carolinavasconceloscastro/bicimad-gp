@@ -41,10 +41,13 @@ class _MenuLogo extends StatelessWidget {
     return IgnorePointer(
       key: const ValueKey('menu_app_bar_logo'),
       child: ExcludeSemantics(
-        child: SizedBox(
-          width: 46,
-          height: 40,
-          child: Image.asset(MenuAppBar.logoAsset, fit: BoxFit.contain),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Image.asset(MenuAppBar.logoAsset, fit: BoxFit.cover),
+          ),
         ),
       ),
     );

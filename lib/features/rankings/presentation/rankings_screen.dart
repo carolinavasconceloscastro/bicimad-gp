@@ -184,17 +184,26 @@ class _RankingsSortSelector extends StatelessWidget {
               ButtonSegment(
                 value: RankingsSortMode.position,
                 icon: Icon(Icons.leaderboard_outlined),
-                label: Text('Posición'),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Posición', maxLines: 1, softWrap: false),
+                ),
               ),
               ButtonSegment(
                 value: RankingsSortMode.speed,
                 icon: Icon(Icons.speed_outlined),
-                label: Text('Velocidad'),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Velocidad', maxLines: 1, softWrap: false),
+                ),
               ),
               ButtonSegment(
                 value: RankingsSortMode.tripCount,
                 icon: Icon(Icons.repeat_rounded),
-                label: Text('Viajes'),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Viajes', maxLines: 1, softWrap: false),
+                ),
               ),
             ],
             selected: {value},

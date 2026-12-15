@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -20,6 +21,7 @@ import '../features/social/presentation/social_profile_screen.dart';
 import '../features/trips/presentation/route_history_screen.dart';
 import '../features/trips/presentation/trip_detail_screen.dart';
 import '../features/trips/presentation/trips_screen.dart';
+import '../shared/widgets/motion.dart';
 import 'providers.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -218,11 +220,20 @@ class MainScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final selectedIndex = _selectedIndex(location);
     return Scaffold(
-      body: child,
+      // Cambio de pestaña con un fundido corto, como en las apps de música:
+      // solo entra la pantalla nueva, la anterior no se queda en el árbol.
+      body: EntranceFadeSlide(
+        key: ValueKey('tab-$selectedIndex'),
+        duration: const Duration(milliseconds: 260),
+        offset: const Offset(0, 8),
+        child: child,
+      ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex(location),
+        selectedIndex: selectedIndex,
         onDestinationSelected: (index) {
+          if (index != selectedIndex) HapticFeedback.selectionClick();
           switch (index) {
             case 0:
               context.go('/general');

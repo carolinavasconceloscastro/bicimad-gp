@@ -26,13 +26,13 @@ Color tripRankAccentColor(int rank) => switch (rank) {
   1 => tripRankGoldAccent,
   2 => tripRankSilverAccent,
   3 => tripRankBronzeAccent,
-  _ => Colors.black,
+  _ => AppPalette.text,
 };
 
 Color tripRankBackgroundColor(int rank) => switch (rank) {
-  1 => const Color(0xFFFFF8D6),
-  2 => const Color(0xFFF3F4F6),
-  3 => const Color(0xFFFFF0E2),
+  1 => const Color(0x1FFFD43B),
+  2 => const Color(0x1AE4E7EB),
+  3 => const Color(0x1FE8B07A),
   _ => Colors.transparent,
 };
 
@@ -443,9 +443,9 @@ class _TripPricePill extends StatelessWidget {
       key: ValueKey('trip-price-pill-$tripId'),
       icon: Icons.payments_outlined,
       label: '-${formatDecimalEuros(tripCost)}',
-      backgroundColor: const Color(0xFFFFE3E3),
-      foregroundColor: const Color(0xFF9B1C1C),
-      borderColor: const Color(0xFFE57373),
+      backgroundColor: AppPalette.dangerSurface,
+      foregroundColor: AppPalette.dangerText,
+      borderColor: AppPalette.dangerBorder,
       dense: true,
     );
   }
@@ -468,9 +468,9 @@ class _PitStopSummaryPill extends StatelessWidget {
         child: MetricPill(
           icon: Icons.local_gas_station_outlined,
           label: '${formatDurationSeconds(durationSeconds)}  ·  $stationName',
-          backgroundColor: const Color(0xFFDDF3EE),
-          foregroundColor: const Color(0xFF075E56),
-          borderColor: const Color(0xFF91D5C8),
+          backgroundColor: AppPalette.tealSurface,
+          foregroundColor: AppPalette.tealText,
+          borderColor: AppPalette.tealBorder,
           maxWidth: constraints.maxWidth,
           dense: true,
         ),
@@ -645,9 +645,9 @@ class _PitStopDurationPill extends StatelessWidget {
     return MetricPill(
       icon: Icons.local_gas_station_outlined,
       label: formatDurationSeconds(seconds),
-      backgroundColor: const Color(0xFFDDF3EE),
-      foregroundColor: const Color(0xFF075E56),
-      borderColor: const Color(0xFF91D5C8),
+      backgroundColor: AppPalette.tealSurface,
+      foregroundColor: AppPalette.tealText,
+      borderColor: AppPalette.tealBorder,
       dense: true,
     );
   }

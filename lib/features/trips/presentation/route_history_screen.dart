@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../../../app/providers.dart';
+import '../../../app/theme.dart';
 import '../../../shared/widgets/carto_tile_layer.dart';
 import '../../../core/utils/decimal_amount.dart';
 import '../../../core/utils/date_formatters.dart';
@@ -25,6 +26,7 @@ import '../domain/legacy_route_model.dart';
 import '../domain/route_statistics.dart';
 import '../domain/trip.dart';
 import '../domain/trip_elevation.dart';
+import 'trip_launch_header.dart';
 import 'trips_screen.dart';
 
 class RouteHistoryScreen extends ConsumerWidget {
@@ -61,8 +63,6 @@ class RouteHistoryScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         title: Text(
           '${showOverview ? 'Viaje' : 'Ranking'} '
           '${routeKey.originStationId} → ${routeKey.destinationStationId}',
@@ -101,6 +101,7 @@ class RouteHistoryScreen extends ConsumerWidget {
                 if (showOverview) ...[
                   _RouteOverviewCard(
                     trip: selectedTrip,
+                    avatarAsset: avatarAsset,
                     elevationCalculator: elevationCalculator,
                     stages: selectedStages,
                     stageNavigationTargets: stageNavigationTargets,
@@ -219,6 +220,7 @@ class _GenericRouteOverviewCard extends StatelessWidget {
 class _RouteOverviewCard extends StatelessWidget {
   const _RouteOverviewCard({
     required this.trip,
+    required this.avatarAsset,
     required this.elevationCalculator,
     required this.stages,
     required this.stageNavigationTargets,
@@ -228,6 +230,7 @@ class _RouteOverviewCard extends StatelessWidget {
   });
 
   final Trip trip;
+  final String avatarAsset;
   final TripElevationCalculator? elevationCalculator;
   final List<Trip> stages;
   final List<Trip?> stageNavigationTargets;
@@ -256,10 +259,10 @@ class _RouteOverviewCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            height: 8,
-            color: colorScheme.primary,
-            child: const CheckeredFlagStrip(height: 8),
+          TripLaunchHeader(
+            key: ValueKey('trip-launch-${trip.id}'),
+            durationSeconds: trip.durationSeconds,
+            avatarAsset: avatarAsset,
           ),
           Padding(
             padding: const EdgeInsets.all(16),
@@ -358,10 +361,10 @@ class _JourneyProjectionNotice extends StatelessWidget {
     return DecoratedBox(
       key: const ValueKey('journey-projection-notice'),
       decoration: BoxDecoration(
-        color: const Color(0xFF075E56).withValues(alpha: 0.08),
+        color: const Color(0xFF0E9F8A).withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: const Color(0xFF075E56).withValues(alpha: 0.24),
+          color: const Color(0xFF0E9F8A).withValues(alpha: 0.24),
         ),
       ),
       child: Padding(
@@ -373,7 +376,7 @@ class _JourneyProjectionNotice extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.local_gas_station_outlined,
-                  color: Color(0xFF075E56),
+                  color: Color(0xFF0E9F8A),
                   size: 22,
                 ),
                 const SizedBox(width: 10),
@@ -386,7 +389,7 @@ class _JourneyProjectionNotice extends StatelessWidget {
                             ? 'Etapa de un viaje más largo'
                             : 'Tramo de ${trip.stageCount} etapas',
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: const Color(0xFF075E56),
+                          color: const Color(0xFF0E9F8A),
                           fontWeight: FontWeight.w900,
                         ),
                       ),
@@ -668,7 +671,7 @@ List<_RouteStop> _routeStops(Trip trip, ColorScheme colorScheme) {
           ? _RouteStopKind.pitStop
           : _RouteStopKind.origin,
       color: originIsIntermediate
-          ? const Color(0xFF075E56)
+          ? const Color(0xFF0E9F8A)
           : colorScheme.primary,
       latitude: trip.originLatitude,
       longitude: trip.originLongitude,
@@ -677,7 +680,7 @@ List<_RouteStop> _routeStops(Trip trip, ColorScheme colorScheme) {
       _RouteStop(
         name: pitStop.stationName,
         kind: _RouteStopKind.pitStop,
-        color: const Color(0xFF075E56),
+        color: const Color(0xFF0E9F8A),
         latitude: pitStop.latitude,
         longitude: pitStop.longitude,
       ),
@@ -686,7 +689,9 @@ List<_RouteStop> _routeStops(Trip trip, ColorScheme colorScheme) {
       kind: destinationIsIntermediate
           ? _RouteStopKind.pitStop
           : _RouteStopKind.destination,
-      color: destinationIsIntermediate ? const Color(0xFF075E56) : Colors.black,
+      color: destinationIsIntermediate
+          ? const Color(0xFF0E9F8A)
+          : AppPalette.text,
       latitude: trip.destinationLatitude,
       longitude: trip.destinationLongitude,
     ),
@@ -705,7 +710,7 @@ List<_RouteStop> _genericRouteStops(Trip trip, ColorScheme colorScheme) {
     _RouteStop(
       name: trip.destinationStationName,
       kind: _RouteStopKind.destination,
-      color: Colors.black,
+      color: AppPalette.text,
       latitude: trip.destinationLatitude,
       longitude: trip.destinationLongitude,
     ),
@@ -1228,7 +1233,7 @@ class _RouteMapUnavailable extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF5FF),
+        color: AppPalette.surfaceHigh,
         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: const Center(child: Text('Mapa no disponible para esta ruta.')),
@@ -3171,9 +3176,9 @@ class _CommunityTripRow extends StatelessWidget {
                   label:
                       '${formatDurationSeconds(pitStop.durationSeconds)}  ·  '
                       '${pitStop.stationName}',
-                  backgroundColor: const Color(0xFFDDF3EE),
-                  foregroundColor: const Color(0xFF075E56),
-                  borderColor: const Color(0xFF91D5C8),
+                  backgroundColor: AppPalette.tealSurface,
+                  foregroundColor: AppPalette.tealText,
+                  borderColor: AppPalette.tealBorder,
                   dense: true,
                 ),
               ),
