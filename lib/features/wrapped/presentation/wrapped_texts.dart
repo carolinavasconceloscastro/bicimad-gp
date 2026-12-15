@@ -1,3 +1,4 @@
+import '../domain/wrapped_extras.dart';
 import '../domain/wrapped_report.dart';
 
 class WrappedAwardText {
@@ -180,4 +181,55 @@ String wrappedTimeComparison(int seconds) {
     return 'Te daba para ver $films ${films == 1 ? 'película' : 'películas'}.';
   }
   return 'Cada minuto sobre la bici cuenta.';
+}
+
+String wrappedArchetypeTitle(WrappedArchetype archetype) {
+  final noun = switch (archetype.style) {
+    WrappedRiderStyle.routine => 'Fiel a su ruta',
+    WrappedRiderStyle.explorer => 'Explorador',
+    WrappedRiderStyle.climber => 'Cabra montesa',
+    WrappedRiderStyle.speedster => 'Cohete',
+    WrappedRiderStyle.urban => 'Ciclista urbano',
+  };
+  final time = switch (archetype.time) {
+    WrappedRiderTime.night => 'nocturno',
+    WrappedRiderTime.early => 'madrugador',
+    WrappedRiderTime.weekend => 'de fin de semana',
+    WrappedRiderTime.weekday => 'de diario',
+  };
+  return '$noun $time';
+}
+
+String wrappedArchetypeBody(WrappedArchetype archetype) {
+  final style = switch (archetype.style) {
+    WrappedRiderStyle.routine =>
+      'Tienes tu ruta y la bordas: más de la mitad de tus viajes son ese trayecto.',
+    WrappedRiderStyle.explorer =>
+      'Casi nunca repites: cada pocos viajes estrenas una estación.',
+    WrappedRiderStyle.climber => 'Las cuestas de Madrid no te asustan.',
+    WrappedRiderStyle.speedster =>
+      'Vas rápido: tu velocidad media pasa de 15 km/h.',
+    WrappedRiderStyle.urban => 'La bici es tu forma de moverte por la ciudad.',
+  };
+  final time = switch (archetype.time) {
+    WrappedRiderTime.night => 'Y la noche es tuya.',
+    WrappedRiderTime.early => 'Y madrugas más que nadie.',
+    WrappedRiderTime.weekend => 'Sobre todo cuando llega el finde.',
+    WrappedRiderTime.weekday => 'Sobre todo entre semana.',
+  };
+  return '$style $time';
+}
+
+String wrappedChallengeText(WrappedChallenge challenge) {
+  final remaining = challenge.remaining;
+  final what = switch (challenge.unit) {
+    WrappedChallengeUnit.days =>
+      '$remaining ${remaining == 1 ? 'día' : 'días'} más de racha',
+    WrappedChallengeUnit.meters => '$remaining m más de desnivel',
+    WrappedChallengeUnit.districts =>
+      '$remaining ${remaining == 1 ? 'distrito' : 'distritos'} más',
+    WrappedChallengeUnit.trips =>
+      '$remaining ${remaining == 1 ? 'viaje' : 'viajes'} más con tu bici favorita',
+  };
+  return 'Te faltan $what para conseguirlo. ¿Lo logras el año que viene?';
 }

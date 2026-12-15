@@ -61,6 +61,16 @@ void main() {
     }
 
     await next();
+    expect(
+      find.text('¿Cuántos viajes crees que hiciste este año?'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('15'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Casi. Fueron 25.'), findsOneWidget);
+    expect(find.text('25 ✓'), findsOneWidget);
+
+    await next();
     expect(find.text('25'), findsOneWidget);
     expect(find.textContaining('Sigue a más gente'), findsOneWidget);
     await next();
@@ -74,12 +84,18 @@ void main() {
     await next();
     expect(find.text('1 - Metro Sol'), findsOneWidget);
     await next();
+    expect(find.text('Fiel a su ruta nocturno'), findsOneWidget);
+    await next();
     expect(find.text('Ave nocturna'), findsOneWidget);
     for (var i = 0; i < 6; i++) {
       await next();
     }
     expect(find.text('Compartir'), findsOneWidget);
-    expect(find.text('BiciMAD 2026'), findsOneWidget);
+    expect(find.text('MI 2026 EN BICIMAD'), findsOneWidget);
+    expect(find.text('Ver otra vez'), findsOneWidget);
+    await tester.tap(find.text('Ver otra vez'));
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Tu 2026 en BiciMAD'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Cerrar'));
     expect(closed, isTrue);

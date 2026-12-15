@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -12,6 +13,7 @@ import '../../../app/providers.dart';
 import '../../../app/theme.dart';
 import '../../../core/utils/duration_formatters.dart';
 import '../../../shared/widgets/async_state_view.dart';
+import '../domain/wrapped_extras.dart';
 import '../domain/wrapped_report.dart';
 import 'wrapped_texts.dart';
 
@@ -33,6 +35,7 @@ class WrappedScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final reportAsync = ref.watch(wrappedReportProvider(year));
     final displayName = ref.watch(currentDisplayNameProvider);
+    final avatar = ref.watch(selectedAvatarProvider).valueOrNull;
     return Scaffold(
       backgroundColor: bicimadSocialBlue,
       body: SafeArea(
@@ -41,6 +44,7 @@ class WrappedScreen extends ConsumerWidget {
           data: (report) => WrappedStory(
             report: report,
             displayName: displayName ?? 'Piloto',
+            avatarAsset: avatar ?? 'assets/avatar/1.png',
             onClose: () => Navigator.of(context).maybePop(),
           ),
         ),
@@ -54,6 +58,7 @@ class WrappedStory extends StatefulWidget {
     required this.report,
     required this.displayName,
     required this.onClose,
+    this.avatarAsset = 'assets/avatar/1.png',
     this.autoAdvance = const Duration(seconds: 6),
     super.key,
   });
@@ -61,6 +66,7 @@ class WrappedStory extends StatefulWidget {
   final WrappedReport report;
   final String displayName;
   final VoidCallback onClose;
+  final String avatarAsset;
 
   /// Time each screen stays before moving on; null turns auto-advance off.
   final Duration? autoAdvance;
@@ -76,6 +82,10 @@ class _WrappedStoryState extends State<WrappedStory>
   var _index = 0;
   var _sharing = false;
   var _slideCount = 1;
+
+  /// The quiz waits for an answer before the story moves on by itself.
+  int? _quizIndex;
+  int? _quizAnswer;
 
   @override
   void initState() {
@@ -100,7 +110,8 @@ class _WrappedStoryState extends State<WrappedStory>
 
   void _restartProgress() {
     if (!mounted) return;
-    if (widget.autoAdvance == null || _isLast) {
+    final waitsForQuiz = _index == _quizIndex && _quizAnswer == null;
+    if (widget.autoAdvance == null || _isLast || waitsForQuiz) {
       _progress.value = _isLast ? 1 : 0;
       _progress.stop();
       return;
@@ -132,12 +143,38 @@ class _WrappedStoryState extends State<WrappedStory>
         ),
       ];
     }
+    final quiz = wrappedQuizOptions(summary.totalTrips);
+    final podium = report.hasNetwork
+        ? wrappedPodium(
+            summary: summary,
+            network: report.network,
+            displayName: widget.displayName,
+            avatarKey: widget.avatarAsset,
+          )
+        : const <WrappedPodiumEntry>[];
+    final archetype = WrappedArchetype.of(summary);
+    final challenge = WrappedChallenge.closest(summary, report.awards);
+    _quizIndex = quiz == null ? null : 1;
     return [
       _Slide(
         kicker: 'Hola, ${widget.displayName}',
         title: 'Tu ${summary.year} en BiciMAD',
         body: 'Esto es lo que dio de sí tu año sobre dos ruedas.',
+        footer: 'Toca a la derecha para avanzar · mantén pulsado para pausar',
       ),
+      if (quiz != null)
+        _QuizSlide(
+          options: quiz,
+          correct: summary.totalTrips,
+          answer: _quizAnswer,
+          onAnswer: (value) {
+            setState(() => _quizAnswer = value);
+            if (value == summary.totalTrips && !_animationsOff(context)) {
+              HapticFeedback.mediumImpact();
+            }
+            _restartProgress();
+          },
+        ),
       _Slide(
         kicker: 'Viajes',
         bigChild: _CountUp(
@@ -147,6 +184,7 @@ class _WrappedStoryState extends State<WrappedStory>
         title: summary.totalTrips == 1 ? 'viaje' : 'viajes',
         body: wrappedRankText(report.ranks[WrappedMetric.trips]),
         footer: '${summary.activeDays} días con bici',
+        child: podium.length >= 3 ? _Podium(entries: podium) : null,
       ),
       _Slide(
         kicker: 'Distancia',
@@ -175,14 +213,28 @@ class _WrappedStoryState extends State<WrappedStory>
       ),
       _WhenSlide(report: report),
       _PlacesSlide(report: report),
+      if (archetype != null)
+        _Slide(
+          kicker: 'Tu perfil ciclista',
+          bigChild: const _Pop(child: Text('🚴')),
+          title: wrappedArchetypeTitle(archetype),
+          body: wrappedArchetypeBody(archetype),
+        ),
       if (report.soulmate != null) _SoulmateSlide(soulmate: report.soulmate!),
       for (final award in report.awards) _AwardSlide(award: award),
+      if (challenge != null) _ChallengeSlide(challenge: challenge),
       _SummarySlide(
         report: report,
         displayName: widget.displayName,
+        avatarAsset: widget.avatarAsset,
         cardKey: _cardKey,
         sharing: _sharing,
         onShare: _share,
+        onReplay: () {
+          setState(() => _quizAnswer = null);
+          _goTo(0);
+        },
+        archetype: archetype,
       ),
     ];
   }
@@ -225,6 +277,7 @@ class _WrappedStoryState extends State<WrappedStory>
     final index = _index.clamp(0, slides.length - 1);
     return _Backdrop(
       palette: _palettes[index % _palettes.length],
+      motif: _Motif.values[index % _Motif.values.length],
       child: Column(
         children: [
           Padding(
@@ -286,14 +339,14 @@ class _WrappedStoryState extends State<WrappedStory>
                 duration: const Duration(milliseconds: 450),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: ScaleTransition(
-                    scale: Tween(begin: 0.94, end: 1.0).animate(animation),
-                    child: child,
-                  ),
+                transitionBuilder: (child, animation) =>
+                    _transition(index, child, animation),
+                child: Semantics(
+                  key: ValueKey(index),
+                  container: true,
+                  label: 'Pantalla ${index + 1} de ${slides.length}',
+                  child: slides[index],
                 ),
-                child: KeyedSubtree(key: ValueKey(index), child: slides[index]),
               ),
             ),
           ),
@@ -301,6 +354,42 @@ class _WrappedStoryState extends State<WrappedStory>
       ),
     );
   }
+}
+
+/// Each screen enters differently, so the story never feels like a template.
+Widget _transition(int index, Widget child, Animation<double> animation) {
+  final fade = FadeTransition(opacity: animation, child: child);
+  return switch (index % 5) {
+    0 => ScaleTransition(
+      scale: Tween(begin: 0.9, end: 1.0).animate(animation),
+      child: fade,
+    ),
+    1 => SlideTransition(
+      position: Tween(
+        begin: const Offset(0.35, 0),
+        end: Offset.zero,
+      ).animate(animation),
+      child: fade,
+    ),
+    2 => SlideTransition(
+      position: Tween(
+        begin: const Offset(0, 0.25),
+        end: Offset.zero,
+      ).animate(animation),
+      child: fade,
+    ),
+    3 => RotationTransition(
+      turns: Tween(begin: -0.03, end: 0.0).animate(animation),
+      child: ScaleTransition(
+        scale: Tween(begin: 0.8, end: 1.0).animate(animation),
+        child: fade,
+      ),
+    ),
+    _ => ScaleTransition(
+      scale: Tween(begin: 1.25, end: 1.0).animate(animation),
+      child: fade,
+    ),
+  };
 }
 
 /// One background per screen: a base dark enough for white text (≥ 4.5:1)
@@ -500,13 +589,15 @@ class _AwardSlide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = wrappedAwardText(award);
-    return _Slide(
-      kicker: award.scope == WrappedAwardScope.network
-          ? 'Premio de tu red'
-          : 'Premio',
-      bigChild: _Pop(child: Text(text.emoji)),
-      title: text.title,
-      body: text.description,
+    return _HapticOnShow(
+      child: _Slide(
+        kicker: award.scope == WrappedAwardScope.network
+            ? 'Premio de tu red'
+            : 'Premio',
+        bigChild: _Pop(child: Text(text.emoji)),
+        title: text.title,
+        body: text.description,
+      ),
     );
   }
 }
@@ -515,106 +606,393 @@ class _SummarySlide extends StatelessWidget {
   const _SummarySlide({
     required this.report,
     required this.displayName,
+    required this.avatarAsset,
     required this.cardKey,
     required this.sharing,
     required this.onShare,
+    required this.onReplay,
+    required this.archetype,
   });
 
   final WrappedReport report;
   final String displayName;
+  final String avatarAsset;
   final GlobalKey cardKey;
   final bool sharing;
   final VoidCallback onShare;
+  final VoidCallback onReplay;
+  final WrappedArchetype? archetype;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox(
+                width: 350,
+                child: _Pop(
+                  maxTurns: 0,
+                  child: RepaintBoundary(
+                    key: cardKey,
+                    child: WrappedShareCard(
+                      report: report,
+                      displayName: displayName,
+                      avatarAsset: avatarAsset,
+                      archetype: archetype,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            alignment: WrapAlignment.center,
+            children: [
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: bicimadArcadeYellow,
+                  foregroundColor: const Color(0xFF102033),
+                  minimumSize: const Size(0, 48),
+                ),
+                onPressed: sharing ? null : onShare,
+                icon: const Icon(Icons.share),
+                label: const Text('Compartir'),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white70),
+                  minimumSize: const Size(0, 48),
+                ),
+                onPressed: onReplay,
+                icon: const Icon(Icons.replay),
+                label: const Text('Ver otra vez'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The card that is shared as an image: dark, high-contrast, story-shaped.
+class WrappedShareCard extends StatelessWidget {
+  const WrappedShareCard({
+    required this.report,
+    required this.displayName,
+    required this.avatarAsset,
+    required this.archetype,
+    super.key,
+  });
+
+  static const _ink = Color(0xFF0B1424);
+  static const _muted = Color(0xFFB9C3D3);
+
+  final WrappedReport report;
+  final String displayName;
+  final String avatarAsset;
+  final WrappedArchetype? archetype;
 
   @override
   Widget build(BuildContext context) {
     final summary = report.summary;
     final rank = report.ranks[WrappedMetric.trips];
-    final rows = <(String, String)>[
-      ('Viajes', '${summary.totalTrips}'),
-      ('Distancia', wrappedKm(summary.totalDistanceMeters)),
-      ('Tiempo', wrappedHours(summary.totalDurationSeconds)),
-      if (summary.climbedMeters > 0)
-        ('Desnivel', '${summary.climbedMeters.round()} m'),
-      if (rank != null) ('En tu red', '${rank.position}º de ${rank.total}'),
-    ];
-    return Padding(
-      padding: const EdgeInsets.all(24),
+    const label = TextStyle(
+      color: bicimadArcadeYellow,
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 1.2,
+    );
+    Widget stat(String value, String caption) => Expanded(
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Pop(
-            maxTurns: 0,
-            child: RepaintBoundary(
-              key: cardKey,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'BiciMAD ${summary.year}',
-                      style: const TextStyle(
-                        color: bicimadSocialBlue,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 22,
-                      ),
-                    ),
-                    Text(displayName, style: const TextStyle(fontSize: 16)),
-                    const SizedBox(height: 16),
-                    for (final (label, value) in rows)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: [
-                            Expanded(child: Text(label)),
-                            Text(
-                              value,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (report.awards.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final award in report.awards)
-                            Chip(
-                              label: Text(
-                                '${wrappedAwardText(award).emoji} '
-                                '${wrappedAwardText(award).title}',
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 30,
+                fontWeight: FontWeight.w900,
+                height: 1.1,
+              ),
+            ),
+          ),
+          Text(caption, style: const TextStyle(color: _muted, fontSize: 12)),
+        ],
+      ),
+    );
+    Widget ranked(int position, String text) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 18,
+            child: Text(
+              '$position',
+              style: const TextStyle(
+                color: _muted,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.25,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: _ink,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Stack(
+        children: [
+          // Colour art behind the header, like a cover.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 150,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    bicimadSocialBlue,
+                    Color(0xFF4A2A8C),
+                    Color(0xFF8E1F48),
                   ],
+                ),
+              ),
+              child: CustomPaint(
+                painter: _MotifPainter(
+                  const AlwaysStoppedAnimation(0.15),
+                  _Motif.wheels,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: bicimadArcadeYellow,
-              foregroundColor: const Color(0xFF102033),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 110,
+            height: 40,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [_ink.withValues(alpha: 0), _ink],
+                ),
+              ),
             ),
-            onPressed: sharing ? null : onShare,
-            icon: const Icon(Icons.share),
-            label: const Text('Compartir'),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: const BoxDecoration(
+                        color: bicimadArcadeYellow,
+                        shape: BoxShape.circle,
+                      ),
+                      child: CircleAvatar(
+                        radius: 30,
+                        backgroundColor: Colors.white,
+                        backgroundImage: AssetImage(avatarAsset),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('MI ${summary.year} EN BICIMAD', style: label),
+                          const SizedBox(height: 2),
+                          Text(
+                            displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 40),
+                if (archetype != null) ...[
+                  const Text('MI PERFIL CICLISTA', style: label),
+                  const SizedBox(height: 4),
+                  Text(
+                    wrappedArchetypeTitle(archetype!),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                      height: 1.1,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                ],
+                Row(
+                  children: [
+                    stat('${summary.totalTrips}', 'viajes'),
+                    stat(
+                      (summary.totalDistanceMeters / 1000).round().toString(),
+                      'km',
+                    ),
+                    stat(
+                      (summary.totalDurationSeconds / 3600).round().toString(),
+                      'horas',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('TOP ESTACIONES', style: label),
+                          for (final (index, station)
+                              in summary.topStations.indexed)
+                            ranked(index + 1, station.name),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('MIS PREMIOS', style: label),
+                          if (report.awards.isEmpty)
+                            ranked(1, 'El año que viene'),
+                          for (final (index, award)
+                              in report.awards.take(3).indexed)
+                            ranked(
+                              index + 1,
+                              '${wrappedAwardText(award).emoji} '
+                              '${wrappedAwardText(award).title}',
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (rank != null)
+                      _CardPill('${rank.position}º de ${rank.total} en mi red'),
+                    if (summary.longestStreakDays > 1)
+                      _CardPill('Racha de ${summary.longestStreakDays} días'),
+                    if (summary.climbedMeters > 0)
+                      _CardPill('${summary.climbedMeters.round()} m subidos'),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.pedal_bike,
+                      color: bicimadArcadeYellow,
+                      size: 18,
+                    ),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'bicimad gp',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    Flexible(
+                      child: Text(
+                        '#BiciMADWrapped',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: _muted, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CardPill extends StatelessWidget {
+  const _CardPill(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -787,9 +1165,14 @@ class _SoulmateSlide extends StatelessWidget {
 /// Spotify-style animated background: soft glows drifting over the base
 /// colour and slowly turning outlines. Colours cross-fade between screens.
 class _Backdrop extends StatefulWidget {
-  const _Backdrop({required this.palette, required this.child});
+  const _Backdrop({
+    required this.palette,
+    required this.motif,
+    required this.child,
+  });
 
   final (Color, Color, Color) palette;
+  final _Motif motif;
   final Widget child;
 
   @override
@@ -828,7 +1211,28 @@ class _BackdropState extends State<_Backdrop>
       curve: Curves.easeInOut,
       builder: (context, colors, child) =>
           CustomPaint(painter: _BackdropPainter(_motion, colors), child: child),
-      child: widget.child,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // The shapes change with every screen and cross-fade in.
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 800),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween(begin: 1.3, end: 1.0).animate(animation),
+                child: child,
+              ),
+            ),
+            child: CustomPaint(
+              key: ValueKey(widget.motif),
+              painter: _MotifPainter(_motion, widget.motif),
+              size: Size.infinite,
+            ),
+          ),
+          widget.child,
+        ],
+      ),
     );
   }
 }
@@ -893,31 +1297,369 @@ class _BackdropPainter extends CustomPainter {
       ),
       w * 0.8,
     );
-
-    // Big turning outlines, the "shapes" of a Wrapped story.
-    final outline = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 18
-      ..color = Colors.white.withValues(alpha: 0.07);
-    canvas.save();
-    canvas.translate(w * 0.85, h * 0.18);
-    canvas.rotate(t);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset.zero, width: w * 0.7, height: w * 0.7),
-        Radius.circular(w * 0.18),
-      ),
-      outline,
-    );
-    canvas.restore();
-    canvas.drawCircle(
-      Offset(w * 0.1, h * (0.9 + 0.03 * math.sin(t * 2))),
-      w * (0.35 + 0.04 * math.sin(t * 3)),
-      outline,
-    );
   }
 
   @override
   bool shouldRepaint(_BackdropPainter oldDelegate) =>
       oldDelegate.colors != colors || oldDelegate.motion != motion;
+}
+
+enum _Motif { frames, ripples, stripes, dots, waves, wheels, zigzag }
+
+/// Big translucent shapes over the glows; a different motif per screen.
+class _MotifPainter extends CustomPainter {
+  _MotifPainter(this.motion, this.motif) : super(repaint: motion);
+
+  final Animation<double> motion;
+  final _Motif motif;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const tau = 6.283185307179586;
+    final t = motion.value * tau;
+    final w = size.width;
+    final h = size.height;
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 18
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.white.withValues(alpha: 0.07);
+    final accent = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round
+      ..color = bicimadArcadeYellow.withValues(alpha: 0.18);
+
+    switch (motif) {
+      case _Motif.frames:
+        canvas.save();
+        canvas.translate(w * 0.85, h * 0.18);
+        canvas.rotate(t);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: Offset.zero,
+              width: w * 0.7,
+              height: w * 0.7,
+            ),
+            Radius.circular(w * 0.18),
+          ),
+          line,
+        );
+        canvas.restore();
+        canvas.drawCircle(
+          Offset(w * 0.1, h * 0.9),
+          w * (0.35 + 0.04 * math.sin(t * 3)),
+          line,
+        );
+      case _Motif.ripples:
+        for (var i = 0; i < 4; i++) {
+          final phase = (motion.value + i / 4) % 1;
+          canvas.drawCircle(
+            Offset(w * 0.5, h * 1.05),
+            w * (0.2 + phase * 1.1),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 14
+              ..color = Colors.white.withValues(alpha: 0.1 * (1 - phase)),
+          );
+        }
+      case _Motif.stripes:
+        canvas.save();
+        canvas.rotate(-0.5);
+        final shift = motion.value * 120;
+        for (var x = -h; x < w + h; x += 120) {
+          canvas.drawLine(
+            Offset(x + shift, -h),
+            Offset(x + shift, h * 2),
+            line..strokeWidth = 34,
+          );
+        }
+        canvas.restore();
+      case _Motif.dots:
+        for (var row = 0; row < 9; row++) {
+          for (var column = 0; column < 6; column++) {
+            final twinkle = 0.5 + 0.5 * math.sin(t * 2 + row * 0.9 + column);
+            canvas.drawCircle(
+              Offset(
+                w * (column + 0.5) / 6,
+                (h * (row + 0.5) / 9 + motion.value * h / 9) % h,
+              ),
+              3 + 5 * twinkle,
+              Paint()
+                ..color = Colors.white.withValues(alpha: 0.05 + 0.1 * twinkle),
+            );
+          }
+        }
+      case _Motif.waves:
+        for (var i = 0; i < 3; i++) {
+          final path = Path();
+          final baseY = h * (0.62 + i * 0.12);
+          for (var x = 0.0; x <= w; x += 8) {
+            final y = baseY + 22 * math.sin(x / w * tau * 1.5 + t + i);
+            x == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+          }
+          canvas.drawPath(path, i == 1 ? accent : line);
+        }
+      case _Motif.wheels:
+        void wheel(Offset center, double radius, double angle) {
+          canvas.drawCircle(center, radius, line);
+          canvas.drawCircle(center, radius * 0.12, line);
+          for (var spoke = 0; spoke < 8; spoke++) {
+            final a = angle + spoke * tau / 8;
+            canvas.drawLine(
+              center,
+              center + Offset(math.cos(a), math.sin(a)) * radius,
+              Paint()
+                ..strokeWidth = 3
+                ..color = Colors.white.withValues(alpha: 0.08),
+            );
+          }
+        }
+        wheel(Offset(w * 0.05, h * 0.85), w * 0.42, t);
+        wheel(Offset(w * 1.0, h * 0.12), w * 0.32, -t * 1.3);
+      case _Motif.zigzag:
+        canvas.save();
+        canvas.translate(0, h * 0.08 + 18 * math.sin(t));
+        for (var band = 0; band < 2; band++) {
+          final path = Path()..moveTo(-20, band * h * 0.78);
+          for (var x = -20.0; x <= w + 40; x += 48) {
+            path.lineTo(x + 24, band * h * 0.78 + 36);
+            path.lineTo(x + 48, band * h * 0.78);
+          }
+          canvas.drawPath(path, band == 0 ? accent : line);
+        }
+        canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MotifPainter oldDelegate) =>
+      oldDelegate.motif != motif || oldDelegate.motion != motion;
+}
+
+/// Asks the user to guess before the real number is shown.
+class _QuizSlide extends StatelessWidget {
+  const _QuizSlide({
+    required this.options,
+    required this.correct,
+    required this.answer,
+    required this.onAnswer,
+  });
+
+  final List<int> options;
+  final int correct;
+  final int? answer;
+  final ValueChanged<int> onAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    final answered = answer != null;
+    final right = answer == correct;
+    return _Slide(
+      kicker: 'Antes de nada',
+      title: '¿Cuántos viajes crees que hiciste este año?',
+      body: !answered
+          ? 'Elige una respuesta.'
+          : right
+          ? '¡Exacto! Te conoces bien.'
+          : 'Casi. Fueron $correct.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final option in options)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _QuizOption(
+                value: option,
+                state: !answered
+                    ? _OptionState.open
+                    : option == correct
+                    ? _OptionState.right
+                    : option == answer
+                    ? _OptionState.wrong
+                    : _OptionState.muted,
+                onPressed: answered ? null : () => onAnswer(option),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _OptionState { open, right, wrong, muted }
+
+class _QuizOption extends StatelessWidget {
+  const _QuizOption({
+    required this.value,
+    required this.state,
+    required this.onPressed,
+  });
+
+  final int value;
+  final _OptionState state;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final (background, foreground) = switch (state) {
+      _OptionState.open => (Colors.white, const Color(0xFF102033)),
+      _OptionState.right => (bicimadArcadeYellow, const Color(0xFF102033)),
+      _OptionState.wrong => (Colors.white24, Colors.white),
+      _OptionState.muted => (Colors.white12, Colors.white70),
+    };
+    return AnimatedScale(
+      scale: state == _OptionState.right ? 1.05 : 1,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutBack,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: background,
+          foregroundColor: foreground,
+          disabledBackgroundColor: background,
+          disabledForegroundColor: foreground,
+          minimumSize: const Size.fromHeight(52),
+          textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        ),
+        onPressed: onPressed,
+        child: Text(state == _OptionState.right ? '$value ✓' : '$value'),
+      ),
+    );
+  }
+}
+
+/// Top three of the network by journeys, with the user highlighted.
+class _Podium extends StatelessWidget {
+  const _Podium({required this.entries});
+
+  final List<WrappedPodiumEntry> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final (index, entry) in entries.indexed)
+          _Reveal(
+            order: 4 + index,
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: entry.isCurrentUser ? Colors.white24 : Colors.white10,
+                borderRadius: BorderRadius.circular(12),
+                border: entry.isCurrentUser
+                    ? Border.all(color: bicimadArcadeYellow, width: 2)
+                    : null,
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 28,
+                    child: Text(
+                      '${entry.position}º',
+                      style: const TextStyle(
+                        color: bicimadArcadeYellow,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: Colors.white,
+                    backgroundImage: AssetImage(
+                      entry.avatarKey.contains('/')
+                          ? entry.avatarKey
+                          : 'assets/avatar/${entry.avatarKey}',
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      entry.isCurrentUser ? 'Tú' : entry.displayName,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${entry.trips}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ChallengeSlide extends StatelessWidget {
+  const _ChallengeSlide({required this.challenge});
+
+  final WrappedChallenge challenge;
+
+  @override
+  Widget build(BuildContext context) {
+    final award = wrappedAwardText(
+      WrappedAward(id: challenge.awardId, scope: WrappedAwardScope.personal),
+    );
+    return _Slide(
+      kicker: 'Tu próximo reto',
+      bigChild: Opacity(opacity: 0.5, child: Text(award.emoji)),
+      title: award.title,
+      body: wrappedChallengeText(challenge),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: challenge.progress),
+              duration: const Duration(milliseconds: 1200),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => LinearProgressIndicator(
+                value: _animationsOff(context) ? challenge.progress : value,
+                minHeight: 12,
+                color: bicimadArcadeYellow,
+                backgroundColor: Colors.white24,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${challenge.current} de ${challenge.target}',
+            style: const TextStyle(color: Colors.white70),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A short vibration when the screen appears (award reveals).
+class _HapticOnShow extends StatefulWidget {
+  const _HapticOnShow({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_HapticOnShow> createState() => _HapticOnShowState();
+}
+
+class _HapticOnShowState extends State<_HapticOnShow> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_animationsOff(context)) HapticFeedback.mediumImpact();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

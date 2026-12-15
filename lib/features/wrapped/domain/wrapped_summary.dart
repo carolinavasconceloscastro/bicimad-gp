@@ -44,6 +44,7 @@ class WrappedSummary {
     required this.favoriteHour,
     required this.favoriteWeekday,
     required this.favoriteStation,
+    required this.topStations,
     required this.favoriteRoute,
     required this.roundTripRouteShare,
     required this.favoriteBikeId,
@@ -78,6 +79,9 @@ class WrappedSummary {
   /// 1 = Monday ... 7 = Sunday, as [DateTime.weekday].
   final int? favoriteWeekday;
   final WrappedPlaceCount? favoriteStation;
+
+  /// Up to three most used stations, most used first.
+  final List<WrappedPlaceCount> topStations;
   final WrappedRouteCount? favoriteRoute;
 
   /// Share of journeys on the favourite route and its way back, 0 to 1.
@@ -253,6 +257,19 @@ class WrappedSummary {
               name: stationNames[favoriteStationId]!,
               count: stationCounts[favoriteStationId]!,
             ),
+      topStations: List.unmodifiable(
+        (stationCounts.entries.toList()..sort((a, b) {
+              final byCount = b.value.compareTo(a.value);
+              return byCount != 0 ? byCount : a.key.compareTo(b.key);
+            }))
+            .take(3)
+            .map(
+              (entry) => WrappedPlaceCount(
+                name: stationNames[entry.key]!,
+                count: entry.value,
+              ),
+            ),
+      ),
       favoriteRoute: favoriteRoute == null
           ? null
           : WrappedRouteCount(

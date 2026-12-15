@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:bicimad_social/features/trips/domain/trip.dart';
 import 'package:bicimad_social/features/wrapped/domain/station_district_lookup.dart';
+import 'package:bicimad_social/features/wrapped/domain/wrapped_extras.dart';
 import 'package:bicimad_social/features/wrapped/domain/wrapped_network.dart';
 import 'package:bicimad_social/features/wrapped/domain/wrapped_report.dart';
 import 'package:bicimad_social/features/wrapped/domain/wrapped_summary.dart';
@@ -277,6 +278,61 @@ void main() {
       );
       expect(summary.longestTripSeconds, 900);
       expect(summary.averageTripSeconds, 600);
+    });
+
+    test('perfil ciclista, reto, podio y quiz', () {
+      final summary = WrappedSummary.fromJourneys(
+        year: 2026,
+        journeys: [
+          for (var day = 1; day <= 9; day++)
+            _trip(
+              '$day',
+              DateTime(2026, 4, day, 7),
+              origin: 'X$day',
+              elevation: 30,
+            ),
+        ],
+      );
+      final archetype = WrappedArchetype.of(summary)!;
+      expect(archetype.style, WrappedRiderStyle.explorer);
+      expect(archetype.time, WrappedRiderTime.early);
+
+      final challenge = WrappedChallenge.closest(summary, const [])!;
+      expect(challenge.awardId, WrappedAwardId.unstoppable);
+      expect(challenge.remaining, 5);
+      expect(
+        WrappedChallenge.closest(summary, const [
+          WrappedAward(
+            id: WrappedAwardId.unstoppable,
+            scope: WrappedAwardScope.personal,
+          ),
+        ])!.awardId,
+        WrappedAwardId.climber,
+      );
+
+      final podium = wrappedPodium(
+        summary: summary,
+        network: WrappedNetwork(
+          entries: [
+            _entry('a', trips: 50),
+            _entry('b', trips: 40),
+            _entry('c', trips: 30),
+            _entry('d', trips: 1),
+          ],
+          districtChampions: const [],
+        ),
+        displayName: 'Yo',
+        avatarKey: 'assets/avatar/1.png',
+      );
+      expect(podium.map((entry) => entry.position), [1, 2, 3, 4]);
+      expect(podium.last.isCurrentUser, isTrue);
+
+      for (final trips in [9, 10, 11, 200]) {
+        final options = wrappedQuizOptions(trips)!;
+        expect(options, contains(trips));
+        expect(options.toSet(), hasLength(3));
+      }
+      expect(wrappedQuizOptions(4), isNull);
     });
 
     test('un año vacío no da premios', () {
