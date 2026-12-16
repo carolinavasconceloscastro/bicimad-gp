@@ -6,6 +6,7 @@ import 'package:bicimad_social/features/social/domain/profile_statistics.dart';
 import 'package:bicimad_social/features/social/domain/social_profile.dart';
 import 'package:bicimad_social/features/stations/domain/station.dart';
 import 'package:bicimad_social/features/trips/domain/trip_metrics.dart';
+import 'package:bicimad_social/features/wrapped/presentation/wrapped_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -96,6 +97,9 @@ void main() {
             ),
           ),
           stationUsageMapTilesEnabledProvider.overrideWith((ref) => false),
+          // Fuera de diciembre/enero, para que el banner del Wrapped no
+          // cambie la maqueta según la fecha en que se ejecute el test.
+          clockProvider.overrideWithValue(() => DateTime(2026, 6, 15)),
         ],
         child: const MaterialApp(home: GeneralScreen()),
       ),
@@ -201,6 +205,11 @@ void main() {
           path: '/trips',
           builder: (context, state) => const Scaffold(body: Text('trips')),
         ),
+        GoRoute(
+          path: '/wrapped/:year',
+          builder: (context, state) =>
+              Scaffold(body: Text('wrapped:${state.pathParameters['year']}')),
+        ),
       ],
     );
     addTearDown(router.dispose);
@@ -252,6 +261,7 @@ void main() {
               followingCount: 3,
             ),
           ),
+          clockProvider.overrideWithValue(() => DateTime(2026, 12, 20)),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),
@@ -285,6 +295,15 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('profile-identity-action')));
     await tester.pumpAndSettle();
     expect(find.text('profile'), findsOneWidget);
+
+    // En diciembre aparece el banner del Wrapped del año en curso.
+    router.go('/general');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(WrappedBanner));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(WrappedBanner));
+    await tester.pumpAndSettle();
+    expect(find.text('wrapped:2026'), findsOneWidget);
   });
 
   testWidgets('seleccion cercana y pantalla completa conservan el estado', (
